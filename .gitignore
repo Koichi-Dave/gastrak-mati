@@ -1,0 +1,25 @@
+# Environment & Composer
+.env
+/vendor/
+
+# Storage: ignore uploaded & generated files while preserving .gitkeep
+storage/*
+!storage/uploads/
+storage/uploads/*
+!storage/uploads/boards/
+storage/uploads/boards/*
+!storage/uploads/boards/.gitkeep
+!storage/uploads/evidence/
+storage/uploads/evidence/*
+!storage/uploads/evidence/.gitkeep
+!storage/dossiers/
+storage/dossiers/*
+!storage/dossiers/.gitkeep
+!storage/saved_reports/
+storage/saved_reports/*
+!storage/saved_reports/.gitkeep
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+*.log

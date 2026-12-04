@@ -1,0 +1,36 @@
+/* BPLO Admin & Regulatory Portal Styles (Owner: Developer 3) */
+
+.bplo-shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: calc(100vh - 50px);
+}
+
+.bplo-sidebar {
+  background-color: var(--navy-900);
+  color: #e8eef6;
+  padding: 16px;
+}
+
+.bplo-sidebar a {
+  display: block;
+  color: #e8eef6;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.bplo-sidebar a:hover {
+  background-color: var(--navy-800);
+  text-decoration: none;
+}
+
+.bplo-main {
+  padding: 24px;
+}
+
+@media (max-width: 768px) {
+  .bplo-shell {
+    grid-template-columns: 1fr;
+  }
+}
