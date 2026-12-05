@@ -687,6 +687,34 @@
   font-size: 0.88rem;
 }
 
+/* Compact Table — Module 3 tables that must fit without horizontal scroll */
+.table-compact {
+  table-layout: auto;
+  width: 100%;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  border-collapse: collapse;
+}
+.table-compact thead th {
+  background-color: #f0f4f9;
+  color: var(--bplo-navy-800);
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid var(--bplo-border);
+  white-space: normal;
+}
+.table-compact tbody td {
+  padding: 0.55rem 0.6rem;
+  border-bottom: 1px solid #eaedf2;
+  vertical-align: middle;
+  color: var(--bplo-text);
+  white-space: normal;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1080px) {
   .bplo-grid-2 {
