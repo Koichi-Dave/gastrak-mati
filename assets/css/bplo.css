@@ -29,8 +29,137 @@
   padding: 24px;
 }
 
+.bplo-history-header {
+  margin-bottom: 18px;
+}
+
+.bplo-history-header h1 {
+  margin: 0 0 6px;
+  color: var(--navy-800);
+  font-size: 1.65rem;
+}
+
+.bplo-history-header p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.dash-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.bplo-history-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background-color: #f8fafc;
+}
+
+.bplo-history-filters .form-group {
+  margin-bottom: 0;
+}
+
+.history-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.activity-table-wrap {
+  overflow-x: auto;
+}
+
+.bplo-price-history-table td {
+  min-width: 115px;
+  vertical-align: top;
+}
+
+.bplo-price-history-table td:first-child,
+.bplo-price-history-table td:nth-child(2) {
+  min-width: 155px;
+}
+
+.activity-action-detail {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.fuel-code {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: var(--navy-100);
+  color: var(--navy-800);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.price-delta-up {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.price-delta-down {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.history-change-label {
+  margin-top: 3px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.history-change-neutral {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.history-pagination > div {
+  display: flex;
+  gap: 7px;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 0.76rem;
+}
+
+.empty-state {
+  padding: 20px 14px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  background-color: #f8fafc;
+  border: 1px dashed var(--border-color);
+  border-radius: 6px;
+}
+
 @media (max-width: 768px) {
   .bplo-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .bplo-history-filters {
     grid-template-columns: 1fr;
   }
 }

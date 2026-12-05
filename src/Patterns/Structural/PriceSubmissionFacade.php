@@ -35,7 +35,7 @@ final class PriceSubmissionFacade
      * 1. Validate fuel type and positive pump price.
      * 2. Lock & fetch the existing current fuel_prices row (is_current = 1) to compute previous_price and price_change.
      * 3. Mark prior active rows as historical (is_current = 0).
-     * 4. Insert the new active fuel_prices row (is_current = 1).
+     * 4. Insert the new active fuel_prices row with manager and evidence snapshots.
      * 5. Optionally update gasoline_stations.board_photo_path when a price-board photo is provided.
      * 6. Record the change in activity_logs via logActivity().
      *
@@ -113,6 +113,23 @@ final class PriceSubmissionFacade
             $previousPrice = $currentRow ? round((float) $currentRow['price'], 2) : null;
             $priceChange = $previousPrice !== null ? round($roundedNewPrice - $previousPrice, 2) : null;
 
+            $accountStmt = $this->pdo->prepare(
+                'SELECT full_name
+                 FROM station_accounts
+                 WHERE id = :account_id
+                   AND station_id = :station_id
+                 LIMIT 1
+                 FOR UPDATE'
+            );
+            $accountStmt->execute([
+                ':account_id' => $accountId,
+                ':station_id' => $stationId,
+            ]);
+            $managerName = $accountStmt->fetchColumn();
+            if ($managerName === false) {
+                throw new \RuntimeException('Station manager account could not be verified.');
+            }
+
             $deactivateStmt = $this->pdo->prepare(
                 'UPDATE fuel_prices
                  SET is_current = 0
@@ -125,11 +142,12 @@ final class PriceSubmissionFacade
                 ':fuel_type_id' => $fuelTypeId,
             ]);
 
+            $cleanPhotoPath = $photoPath !== null ? trim($photoPath) : '';
             $insertStmt = $this->pdo->prepare(
                 'INSERT INTO fuel_prices
-                    (station_id, fuel_type_id, price, previous_price, price_change, effective_at, is_current, updated_by_account_id, notes)
+                    (station_id, fuel_type_id, price, previous_price, price_change, effective_at, is_current, updated_by_account_id, updated_by_name, notes, board_photo_path)
                  VALUES
-                    (:station_id, :fuel_type_id, :price, :previous_price, :price_change, :effective_at, 1, :account_id, :notes)'
+                    (:station_id, :fuel_type_id, :price, :previous_price, :price_change, :effective_at, 1, :account_id, :manager_name, :notes, :photo_path)'
             );
             $insertStmt->execute([
                 ':station_id'     => $stationId,
@@ -139,12 +157,13 @@ final class PriceSubmissionFacade
                 ':price_change'   => $priceChange,
                 ':effective_at'   => $effectiveAt,
                 ':account_id'     => $accountId,
+                ':manager_name'   => substr((string) $managerName, 0, 120),
                 ':notes'          => $notes !== null && trim($notes) !== '' ? substr(trim($notes), 0, 255) : null,
+                ':photo_path'     => $cleanPhotoPath !== '' ? substr($cleanPhotoPath, 0, 255) : null,
             ]);
 
             $newPriceId = (int) $this->pdo->lastInsertId();
 
-            $cleanPhotoPath = $photoPath !== null ? trim($photoPath) : '';
             if ($cleanPhotoPath !== '') {
                 $photoStmt = $this->pdo->prepare(
                     'UPDATE gasoline_stations SET board_photo_path = :photo_path WHERE id = :station_id'
