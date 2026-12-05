@@ -11,8 +11,8 @@ if (!defined('ENV_LOADED')) {
 
     $envFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . '.env';
 
-    if (is_file($envFile) && is_readable($envFile)) {
-        $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if (is_file($envFile)) {
+        $lines = @file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
         if ($lines !== false) {
             foreach ($lines as $line) {
                 $trimmed = trim($line);

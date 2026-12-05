@@ -37,6 +37,14 @@ if (!defined('STORAGE_PATH')) {
     define('STORAGE_PATH', ROOT_PATH . DIRECTORY_SEPARATOR . 'storage');
 }
 
+if (!defined('SRC_PATH')) {
+    define('SRC_PATH', ROOT_PATH . DIRECTORY_SEPARATOR . 'src');
+}
+
+if (!defined('API_SECRET_KEY')) {
+    define('API_SECRET_KEY', (string) ($_ENV['API_SECRET_KEY'] ?? getenv('API_SECRET_KEY') ?: ''));
+}
+
 if (!defined('OUTDATED_DAYS_DEFAULT')) {
     define('OUTDATED_DAYS_DEFAULT', 7);
 }
@@ -55,4 +63,27 @@ if (!defined('LOCKOUT_MINUTES')) {
 
 if (!defined('DIRECTION_THRESHOLD_DEFAULT')) {
     define('DIRECTION_THRESHOLD_DEFAULT', 0.50);
+}
+
+// Lightweight PSR-4 Autoloader for GasTrak\* classes under src/
+if (!defined('GASTRAK_AUTOLOADER_REGISTERED')) {
+    define('GASTRAK_AUTOLOADER_REGISTERED', true);
+
+    spl_autoload_register(static function (string $class): void {
+        $prefixes = [
+            'GasTrak\\'  => SRC_PATH . DIRECTORY_SEPARATOR,
+            'Patterns\\' => SRC_PATH . DIRECTORY_SEPARATOR . 'Patterns' . DIRECTORY_SEPARATOR,
+        ];
+
+        foreach ($prefixes as $prefix => $baseDir) {
+            if (str_starts_with($class, $prefix)) {
+                $relativeClass = substr($class, strlen($prefix));
+                $file = $baseDir . str_replace('\\', DIRECTORY_SEPARATOR, $relativeClass) . '.php';
+                if (is_file($file)) {
+                    require_once $file;
+                    return;
+                }
+            }
+        }
+    });
 }
