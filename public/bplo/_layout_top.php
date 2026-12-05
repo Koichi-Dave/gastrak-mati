@@ -54,14 +54,14 @@ $navGroups = [
     [
         'label' => 'Discrepancy Reports',
         'items' => [
-            ['keys' => ['reports', 'reports.php', 'report-details', 'report-details.php'], 'label' => 'Discrepancy Records', 'href' => 'reports.php'],
-            ['keys' => ['report-monitor', 'report-monitor.php'], 'label' => 'Report Monitoring', 'href' => 'report-monitor.php'],
+            ['keys' => ['discrepancies', 'discrepancies.php'], 'label' => 'Discrepancy Records', 'href' => 'discrepancies.php'],
+            ['keys' => ['report-monitoring', 'report-monitoring.php'], 'label' => 'Report Monitoring', 'href' => 'report-monitoring.php'],
         ],
     ],
     [
         'label' => 'Reports',
         'items' => [
-            ['keys' => ['export-reports', 'export-reports.php'], 'label' => 'Monitoring Reports', 'href' => 'export-reports.php'],
+            ['keys' => ['reports', 'reports.php'], 'label' => 'Monitoring Reports', 'href' => 'reports.php'],
         ],
     ],
     [
