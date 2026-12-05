@@ -67,7 +67,7 @@ $navGroups = [
     [
         'label' => 'Administration',
         'items' => [
-            ['keys' => ['users', 'users.php'], 'label' => 'BPLO User Accounts', 'href' => 'users.php'],
+            ['keys' => ['bplo-users', 'bplo-users.php', 'users', 'users.php'], 'label' => 'BPLO User Accounts', 'href' => 'bplo-users.php'],
             ['keys' => ['announcements', 'announcements.php'], 'label' => 'Station Announcements', 'href' => 'announcements.php'],
             ['keys' => ['activity-logs', 'activity-logs.php'], 'label' => 'Activity Logs', 'href' => 'activity-logs.php'],
         ],
@@ -147,7 +147,7 @@ if ($flash !== null) {
           <div class="bplo-user-chip">
             <span class="bplo-user-name"><?= e($bploUser['full_name'] ?? 'BPLO Staff') ?></span>
             <?php if (!empty($bploUser['role'])): ?>
-              <span class="bplo-user-role"><?= e(str_replace('_', ' ', (string) $bploUser['role'])) ?></span>
+              <span class="bplo-user-role">ADMINISTRATOR</span>
             <?php endif; ?>
           </div>
           <a class="bplo-header-link" href="<?= e(BASE_URL) ?>/bplo/change-password.php">Change Password</a>
