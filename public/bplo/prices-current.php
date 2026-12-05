@@ -23,7 +23,7 @@ $priceStatusFilter = (string) ($_GET['price_status'] ?? 'all');
 $searchFilter = trim((string) ($_GET['search'] ?? ''));
 
 // Build conditions with UNIQUE named placeholders (PDO::ATTR_EMULATE_PREPARES = false)
-$conditions = ['gs.is_active = 1', 'sft.is_offered = 1', 'ft.is_active = 1', 'fp.is_current = 1'];
+$conditions = ['gs.is_active = 1 AND gs.onboarding_completed = 1', 'sft.is_offered = 1', 'ft.is_active = 1', 'fp.is_current = 1'];
 $params = [];
 
 if ($fuelFilter !== 'all') {

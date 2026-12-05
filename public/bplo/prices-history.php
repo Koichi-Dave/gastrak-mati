@@ -21,7 +21,7 @@ $dateFrom = trim((string) ($_GET['date_from'] ?? ''));
 $dateTo = trim((string) ($_GET['date_to'] ?? ''));
 
 // Build conditions with UNIQUE named placeholders (PDO::ATTR_EMULATE_PREPARES = false)
-$conditions = [];
+$conditions = ['gs.is_active = 1 AND gs.onboarding_completed = 1'];
 $params = [];
 
 if ($stationFilter !== '') {
@@ -62,7 +62,7 @@ $stmt->execute($params);
 $history = $stmt->fetchAll();
 
 // Dropdown data
-$stations = $pdo->query('SELECT id, station_name FROM gasoline_stations WHERE is_active = 1 ORDER BY station_name ASC')->fetchAll();
+$stations = $pdo->query('SELECT id, station_name FROM gasoline_stations WHERE is_active = 1 AND onboarding_completed = 1 ORDER BY station_name ASC')->fetchAll();
 $fuelTypes = $pdo->query('SELECT id, name, code FROM fuel_types WHERE is_active = 1 ORDER BY sort_order ASC, id ASC')->fetchAll();
 
 // Chart data: only when both station and fuel type are selected
