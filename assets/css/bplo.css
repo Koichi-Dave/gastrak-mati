@@ -1,36 +1,725 @@
-/* BPLO Admin & Regulatory Portal Styles (Owner: Developer 3) */
+/* ==========================================================================
+   GasTrak Mati — BPLO Enterprise Admin & Regulatory Portal Styles
+   Owner: Developer 3 (Dave)
+   ========================================================================== */
+
+:root {
+  --bplo-navy-950: #0b192e;
+  --bplo-navy-900: #102440;
+  --bplo-navy-800: #1b365d;
+  --bplo-navy-700: #25487a;
+  --bplo-navy-100: #e8eef6;
+  --bplo-surface: #f4f6f9;
+  --bplo-card: #ffffff;
+  --bplo-border: #d6dde6;
+  --bplo-text: #1d2939;
+  --bplo-muted: #5a6778;
+  --bplo-sidebar-w: 260px;
+  --bplo-header-h: 64px;
+}
+
+/* Enterprise Shell Layout */
+.bplo-body {
+  background-color: var(--bplo-surface);
+  color: var(--bplo-text);
+  margin: 0;
+}
 
 .bplo-shell {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  min-height: calc(100vh - 50px);
+  display: flex;
+  min-height: 100vh;
 }
 
+/* Fixed Left Navigation Sidebar */
 .bplo-sidebar {
-  background-color: var(--navy-900);
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--bplo-sidebar-w);
+  background-color: var(--bplo-navy-900);
   color: #e8eef6;
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  border-right: 1px solid var(--bplo-navy-950);
+  overflow-y: auto;
 }
 
-.bplo-sidebar a {
-  display: block;
-  color: #e8eef6;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  font-size: 0.9rem;
-}
-
-.bplo-sidebar a:hover {
-  background-color: var(--navy-800);
+.bplo-sidebar-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 20px;
+  background-color: var(--bplo-navy-950);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   text-decoration: none;
 }
 
-.bplo-main {
-  padding: 24px;
+.bplo-sidebar-brand:hover {
+  text-decoration: none;
 }
 
-@media (max-width: 768px) {
-  .bplo-shell {
+.bplo-brand-title {
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.bplo-brand-sub {
+  color: #a9bdd6;
+  font-size: 0.74rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bplo-nav {
+  padding: 14px 12px 24px;
+  flex: 1;
+}
+
+.bplo-nav-group {
+  margin-bottom: 16px;
+}
+
+.bplo-nav-group:last-child {
+  margin-bottom: 0;
+}
+
+.bplo-nav-label {
+  padding: 0 10px 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #8fa7c4;
+}
+
+.bplo-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bplo-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 5px;
+  border-left: 3px solid transparent;
+  color: #dce6f2;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.bplo-nav-link:hover {
+  background-color: var(--bplo-navy-800);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.bplo-nav-link.is-active {
+  background-color: var(--bplo-navy-700);
+  border-left-color: #ffffff;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Main Workspace Wrapper */
+.bplo-workspace {
+  margin-left: var(--bplo-sidebar-w);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* Top Header Bar */
+.bplo-header {
+  height: var(--bplo-header-h);
+  background-color: var(--bplo-card);
+  border-bottom: 1px solid var(--bplo-border);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.bplo-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bplo-sidebar-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--bplo-border);
+  border-radius: 5px;
+  background-color: #ffffff;
+  color: var(--bplo-navy-800);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.bplo-page-heading {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--bplo-navy-800);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bplo-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bplo-user-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 12px;
+  border-right: 1px solid var(--bplo-border);
+}
+
+.bplo-user-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--bplo-text);
+}
+
+.bplo-user-role {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--bplo-navy-100);
+  color: var(--bplo-navy-800);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.bplo-header-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1px solid var(--bplo-border);
+  background-color: #ffffff;
+  color: var(--bplo-navy-800);
+  font-size: 0.83rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bplo-header-link:hover {
+  background-color: var(--bplo-navy-100);
+  text-decoration: none;
+}
+
+.bplo-header-link-danger {
+  border-color: #e6b8b5;
+  color: #a51d24;
+}
+
+.bplo-header-link-danger:hover {
+  background-color: #fce8e6;
+}
+
+/* Main Content Area */
+.bplo-main {
+  flex: 1;
+  padding: 24px 28px 36px;
+  max-width: 1380px;
+  width: 100%;
+}
+
+/* Crisp White Cards & Panels */
+.bplo-card,
+.bplo-main .card {
+  background-color: var(--bplo-card);
+  border: 1px solid var(--bplo-border);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(16, 36, 64, 0.06);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+
+.bplo-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #eaedf2;
+}
+
+.bplo-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--bplo-navy-800);
+}
+
+/* KPI Grid */
+.bplo-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.bplo-kpi-card {
+  background-color: var(--bplo-card);
+  border: 1px solid var(--bplo-border);
+  border-top: 3px solid var(--bplo-navy-800);
+  border-radius: 6px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 2px rgba(16, 36, 64, 0.05);
+}
+
+.bplo-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bplo-muted);
+  margin-bottom: 6px;
+}
+
+.bplo-kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--bplo-navy-800);
+  line-height: 1.2;
+}
+
+/* Structured Data Tables */
+.bplo-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--bplo-border);
+  border-radius: 6px;
+  background-color: #ffffff;
+}
+
+.bplo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.89rem;
+}
+
+.bplo-table thead th {
+  background-color: #f0f4f9;
+  color: var(--bplo-navy-800);
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--bplo-border);
+  white-space: nowrap;
+}
+
+.bplo-table tbody td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #eaedf2;
+  vertical-align: middle;
+  color: var(--bplo-text);
+}
+
+.bplo-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.bplo-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+/* Semantic Status Badges */
+.bplo-badge,
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.badge-active,
+.badge-updated,
+.badge-resolved {
+  background-color: #e6f4ea;
+  color: #146c2e;
+  border-color: #b7dfc2;
+}
+
+.badge-inactive,
+.badge-closed {
+  background-color: #eef1f5;
+  color: #3e4c5e;
+  border-color: #d6dde6;
+}
+
+.badge-outdated {
+  background-color: #fce8e6;
+  color: #a51d24;
+  border-color: #f2c3bf;
+}
+
+.badge-submitted {
+  background-color: #e8f0fe;
+  color: #174ea6;
+  border-color: #bfd4fb;
+}
+
+.badge-under-review {
+  background-color: #fef7e0;
+  color: #8a5a00;
+  border-color: #f2dda0;
+}
+
+.badge-contacted-station {
+  background-color: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.badge-referred-doe {
+  background-color: #fff1e6;
+  color: #9a3412;
+  border-color: #fed7aa;
+}
+
+/* Forced Password Gate & Auth Screen */
+.bplo-gate-page {
+  min-height: 100vh;
+  background-color: var(--bplo-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.bplo-gate-topbar {
+  background-color: var(--bplo-navy-800);
+  color: #ffffff;
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--bplo-navy-900);
+}
+
+.bplo-gate-brand {
+  font-weight: 700;
+  font-size: 1rem;
+  color: #ffffff;
+}
+
+.bplo-gate-signout {
+  color: #e8eef6;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 5px;
+}
+
+.bplo-gate-signout:hover {
+  background-color: var(--bplo-navy-700);
+  text-decoration: none;
+}
+
+.bplo-gate-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+.bplo-gate-card {
+  width: 100%;
+  max-width: 480px;
+  background-color: var(--bplo-card);
+  border: 1px solid var(--bplo-border);
+  border-top: 4px solid var(--bplo-navy-800);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(16, 36, 64, 0.08);
+  padding: 28px 30px;
+}
+
+.bplo-gate-notice {
+  background-color: #fef7e0;
+  border: 1px solid #f2dda0;
+  color: #7a4e00;
+  border-radius: 5px;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  margin-bottom: 18px;
+}
+
+.bplo-password-rules {
+  background-color: #f8fafc;
+  border: 1px solid var(--bplo-border);
+  border-radius: 5px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 0.84rem;
+  color: var(--bplo-muted);
+}
+
+.bplo-password-rules ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.bplo-password-form-card {
+  max-width: 540px;
+}
+
+.bplo-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* Dashboard Filter Bar & Period Pills */
+.bplo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  background-color: var(--bplo-card);
+  border: 1px solid var(--bplo-border);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(16, 36, 64, 0.05);
+}
+
+.bplo-toolbar-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bplo-toolbar-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--bplo-navy-800);
+}
+
+.bplo-toolbar-sub {
+  font-size: 0.8rem;
+  color: var(--bplo-muted);
+}
+
+.bplo-period-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background-color: #eef2f7;
+  border: 1px solid var(--bplo-border);
+  border-radius: 999px;
+}
+
+.bplo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--bplo-muted);
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.bplo-pill:hover {
+  color: var(--bplo-navy-800);
+  background-color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+}
+
+.bplo-pill.is-active {
+  background-color: var(--bplo-navy-800);
+  color: #ffffff;
+}
+
+.bplo-kpi-sub {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--bplo-muted);
+}
+
+.bplo-kpi-card.is-warning {
+  border-top-color: #b45309;
+}
+
+.bplo-kpi-card.is-danger {
+  border-top-color: #a51d24;
+}
+
+.bplo-kpi-card.is-success {
+  border-top-color: #146c2e;
+}
+
+/* Dashboard Grids */
+.bplo-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.bplo-grid-2 > .bplo-card {
+  margin-bottom: 0;
+}
+
+.bplo-chart-box {
+  position: relative;
+  width: 100%;
+  height: 290px;
+}
+
+.bplo-chart-box canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.bplo-chart-note {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--bplo-muted);
+}
+
+.bplo-trend-up {
+  color: #a51d24;
+  font-weight: 600;
+}
+
+.bplo-trend-down {
+  color: #146c2e;
+  font-weight: 600;
+}
+
+.bplo-trend-flat {
+  color: var(--bplo-muted);
+  font-weight: 600;
+}
+
+/* Quick Links Grid */
+.bplo-quick-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.bplo-quick-link-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--bplo-border);
+  border-left: 3px solid var(--bplo-navy-800);
+  border-radius: 6px;
+  background-color: #f8fafc;
+  color: var(--bplo-text);
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.bplo-quick-link-card:hover {
+  background-color: var(--bplo-navy-100);
+  border-color: var(--bplo-navy-700);
+  text-decoration: none;
+}
+
+.bplo-quick-link-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--bplo-navy-800);
+}
+
+.bplo-quick-link-desc {
+  font-size: 0.8rem;
+  color: var(--bplo-muted);
+}
+
+.bplo-empty-state {
+  padding: 20px 14px;
+  text-align: center;
+  color: var(--bplo-muted);
+  font-size: 0.88rem;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1080px) {
+  .bplo-grid-2 {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 900px) {
+  .bplo-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .bplo-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .bplo-workspace {
+    margin-left: 0;
+  }
+
+  .bplo-sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .bplo-header {
+    padding: 0 16px;
+  }
+
+  .bplo-main {
+    padding: 18px 16px 28px;
+  }
+
+  .bplo-user-chip {
+    display: none;
   }
 }
