@@ -6,6 +6,8 @@
 
 declare(strict_types=1);
 
+use Bplo\Creational\StationProvisioningFactory;
+
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
 
@@ -57,74 +59,30 @@ if (isPost() && isset($_POST['action_provision'])) {
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Please enter a valid email address.';
         } else {
-            try {
-                $pdo->beginTransaction();
+                try {
+                    $factory = new StationProvisioningFactory($pdo);
+                    $result = $factory->provision($email);
 
-                $existing = $pdo->prepare('SELECT id FROM station_accounts WHERE email = :email LIMIT 1');
-                $existing->execute([':email' => $email]);
-                if ($existing->fetch()) {
-                    $errors[] = 'A station account with this email already exists.';
-                    $pdo->rollBack();
-                } else {
-                    $tempPass = generateTemporaryPassword();
-                    $passwordHash = password_hash($tempPass, PASSWORD_DEFAULT);
-                    $shortCode = generateShortCode();
+                    if ($result['success'] === false) {
+                        $errors[] = $result['error'];
+                    } else {
+                        $stationId = (int) $result['station_id'];
 
-                    $stmt = $pdo->prepare(
-                        'INSERT INTO gasoline_stations
-                            (station_name, brand, permit_number, barangay, address, contact_number,
-                             operating_hours, operating_status, stock_status, onboarding_completed, is_active)
-                         VALUES
-                            (:station_name, :brand, :permit_number, :barangay, :address, :contact_number,
-                             :operating_hours, :operating_status, :stock_status, :onboarding_completed, :is_active)'
-                    );
-                    $stmt->execute([
-                        ':station_name' => 'Pending Registration (' . $email . ')',
-                        ':brand' => 'Pending',
-                        ':permit_number' => 'PENDING-' . $shortCode,
-                        ':barangay' => 'Pending',
-                        ':address' => 'Pending first-login onboarding',
-                        ':contact_number' => '',
-                        ':operating_hours' => '06:00 AM - 10:00 PM',
-                        ':operating_status' => 'open',
-                        ':stock_status' => 'available',
-                        ':onboarding_completed' => 0,
-                        ':is_active' => 1,
-                    ]);
-                    $stationId = (int) $pdo->lastInsertId();
+                        logActivity(
+                            $pdo,
+                            'bplo_user',
+                            (int) $bploUser['id'],
+                            'Provisioned Station Account',
+                            sprintf('Provisioned placeholder station account #%d for email %s.', $stationId, $email)
+                        );
 
-                    $accountStmt = $pdo->prepare(
-                        'INSERT INTO station_accounts
-                            (station_id, full_name, email, password_hash, is_active)
-                         VALUES
-                            (:station_id, :full_name, :email, :password_hash, :is_active)'
-                    );
-                    $accountStmt->execute([
-                        ':station_id' => $stationId,
-                        ':full_name' => 'Pending Onboarding',
-                        ':email' => $email,
-                        ':password_hash' => $passwordHash,
-                        ':is_active' => 1,
-                    ]);
-
-                    logActivity(
-                        $pdo,
-                        'bplo_user',
-                        (int) $bploUser['id'],
-                        'Provisioned Station Account',
-                        sprintf('Provisioned placeholder station account for email %s (permit PENDING-%s).', $email, $shortCode)
-                    );
-
-                    $pdo->commit();
-
-                    $tempPassword = $tempPass;
-                    $provisionedEmail = $email;
-                    $success = 'Station account provisioned. Issue the email and temporary password below to the station owner.';
+                        $tempPassword = $result['temporary_password'];
+                        $provisionedEmail = $email;
+                        $success = 'Station account provisioned. Issue the email and temporary password below to the station owner.';
+                    }
+                } catch (Throwable) {
+                    $errors[] = 'Unable to provision station account due to a database error.';
                 }
-            } catch (Throwable) {
-                $pdo->rollBack();
-                $errors[] = 'Unable to provision station account due to a database error.';
-            }
         }
     }
 }

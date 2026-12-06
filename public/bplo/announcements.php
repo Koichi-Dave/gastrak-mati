@@ -85,7 +85,7 @@ if (isPost()) {
 
             logActivity(
                 $pdo,
-                'bplo',
+                'bplo_user',
                 (int) $bploUser['id'],
                 'Station Announcement Published',
                 sprintf(

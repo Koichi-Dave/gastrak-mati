@@ -143,7 +143,7 @@ if (isPost()) {
 
             logActivity(
                 $pdo,
-                'bplo',
+                'bplo_user',
                 (int) $bploUser['id'],
                 'BPLO Admin Created',
                 sprintf('Created BPLO Administrator #%d: %s (%s) with temporary password.', $newUserId, $fullNameInput, $emailInput)
@@ -215,7 +215,7 @@ if (isPost()) {
                     $newLabel = $newActive ? 'Active' : 'Deactivated';
                     logActivity(
                         $pdo,
-                        'bplo',
+                        'bplo_user',
                         (int) $bploUser['id'],
                         'BPLO Admin Status Updated',
                         sprintf('Set BPLO account #%d (%s) status to %s.', $targetId, (string) $target['email'], $newLabel)
@@ -251,7 +251,7 @@ if (isPost()) {
 
                 logActivity(
                     $pdo,
-                    'bplo',
+                    'bplo_user',
                     (int) $bploUser['id'],
                     'BPLO Lockout Cleared',
                     sprintf('Cleared login lockout for BPLO account #%d (%s).', $targetId, (string) $target['email'])
@@ -296,7 +296,7 @@ if (isPost()) {
 
                 logActivity(
                     $pdo,
-                    'bplo',
+                    'bplo_user',
                     (int) $bploUser['id'],
                     'BPLO Temp Password Reset',
                     sprintf('Issued temporary password reset for BPLO account #%d (%s).', $targetId, (string) $target['email'])

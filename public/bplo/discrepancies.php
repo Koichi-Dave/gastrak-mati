@@ -10,6 +10,9 @@
 
 declare(strict_types=1);
 
+use GasTrak\Patterns\Behavioral\DiscrepancyAuditObserver;
+use GasTrak\Patterns\Behavioral\DiscrepancySubject;
+
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
 
@@ -31,6 +34,8 @@ $dateFrom = trim((string) ($_GET['date_from'] ?? ''));
 $dateTo = trim((string) ($_GET['date_to'] ?? ''));
 
 // ---------- Spec status mapping (schema ENUM values: pending, under_review, clarification_requested, verified, resolved, dismissed) ----------
+// Spec-facing labels (exact): Submitted, Under Review, Contacted Station, Resolved, Referred to DOE, Closed.
+// 'Closed' is persisted as schema value 'dismissed'; there is no separate 'Dismissed' spec status.
 $specStatuses = [
     'Submitted'      => 'pending',
     'Under Review'   => 'under_review',
@@ -38,7 +43,6 @@ $specStatuses = [
     'Resolved'       => 'resolved',
     'Referred to DOE' => 'verified',
     'Closed'         => 'dismissed',
-    'Dismissed'      => 'dismissed',
 ];
 $schemaToSpec = [
     'pending'             => 'Submitted',
@@ -46,7 +50,7 @@ $schemaToSpec = [
     'clarification_requested' => 'Contacted Station',
     'resolved'            => 'Resolved',
     'verified'            => 'Referred to DOE',
-    'dismissed'           => 'Dismissed',
+    'dismissed'           => 'Closed',
 ];
 
 function specToSchema(string $specStatus): string
@@ -114,11 +118,8 @@ if ($viewId !== false && $viewId !== null && $viewId > 0) {
             'code' => $report['fuel_code'],
         ];
         $motorist = [
-            'id' => $report['motorist_id'],
-            'full_name' => $report['motorist_name'],
-            'email' => $report['motorist_email'],
-            'phone' => $report['motorist_phone'],
-            'vehicle_type' => $report['motorist_vehicle'],
+            'id'       => $report['motorist_id'],
+            'full_name'=> $report['motorist_name'],
         ];
         $assignedBplo = [
             'id' => $report['assigned_bplo_user_id'],
@@ -144,17 +145,20 @@ if (isPost() && isset($_POST['action_update_report'])) {
         $reportId = (int) ($_POST['report_id'] ?? 0);
         $targetStatus = (string) ($_POST['target_status'] ?? '');
         $bploNotes = trim((string) ($_POST['bplo_notes'] ?? ''));
+        $closureReason = trim((string) ($_POST['closure_reason'] ?? ''));
         $assignTo = (int) ($_POST['assign_to'] ?? 0);
 
         if ($reportId <= 0 || !array_key_exists($targetStatus, $specStatuses, true)) {
             $errors[] = 'Invalid report update request.';
-        } elseif ($targetStatus === 'Closed' && $bploNotes === '') {
-            $errors[] = 'Closure reason (BPLO Notes) is mandatory when closing a report.';
+        } elseif ($targetStatus === 'Closed' && $closureReason === '') {
+            $errors[] = 'Closure reason is mandatory when closing a report.';
         } else {
             try {
                 $pdo->beginTransaction();
 
                 $schemaStatus = specToSchema($targetStatus);
+                $previousSpecStatus = schemaToSpec($schemaStatus);
+
                 $updateFields = ['status = :status'];
                 $updateParams = [':status' => $schemaStatus];
 
@@ -165,6 +169,10 @@ if (isPost() && isset($_POST['action_update_report'])) {
                 if ($bploNotes !== '') {
                     $updateFields[] = 'bplo_notes = :bplo_notes';
                     $updateParams[':bplo_notes'] = $bploNotes;
+                }
+                if ($targetStatus === 'Closed') {
+                    $updateFields[] = 'closure_reason = :closure_reason';
+                    $updateParams[':closure_reason'] = $closureReason;
                 }
 
                 if ($assignTo > 0) {
@@ -181,17 +189,42 @@ if (isPost() && isset($_POST['action_update_report'])) {
                 );
                 $stmt->execute($updateParams);
 
-                $row = $pdo->prepare('SELECT reference_code FROM price_discrepancy_reports WHERE id = :id LIMIT 1');
-                $row->execute([':id' => $reportId]);
-                $refCode = (string) ($row->fetchColumn() ?? '');
-
-                logActivity(
-                    $pdo,
-                    'bplo_user',
-                    (int) $bploUser['id'],
-                    'Updated Discrepancy Report',
-                    sprintf('Updated report %s status to %s.', $refCode, $targetStatus)
+                // Immutable status transition audit trail (report_status_history)
+                $historyStmt = $pdo->prepare(
+                    'INSERT INTO report_status_history
+                        (report_id, previous_status, new_status, closure_reason, changed_by_bplo_id)
+                     VALUES
+                        (:report_id, :previous_status, :new_status, :closure_reason, :changed_by_bplo_id)'
                 );
+                $historyStmt->execute([
+                    ':report_id'         => $reportId,
+                    ':previous_status'   => $previousSpecStatus,
+                    ':new_status'        => $targetStatus,
+                    ':closure_reason'    => $closureReason !== '' ? $closureReason : null,
+                    ':changed_by_bplo_id'=> (int) $bploUser['id'],
+                ]);
+
+                $row = $pdo->prepare('SELECT reference_code, station_id FROM price_discrepancy_reports WHERE id = :id LIMIT 1');
+                $row->execute([':id' => $reportId]);
+                $reportRow = $row->fetch();
+                $refCode = (string) ($reportRow['reference_code'] ?? '');
+                $stationId = (int) ($reportRow['station_id'] ?? 0);
+
+                // Behavioral Pattern — Observer: notify DiscrepancyAuditObserver
+                // (activity_logs) when a BPLO user changes a discrepancy status.
+                // @pattern Behavioral — Observer
+                $subject = new DiscrepancySubject();
+                $subject->attach(new DiscrepancyAuditObserver($pdo));
+                $subject->notify('status_changed', [
+                    'reference_code' => $refCode,
+                    'station_id'     => $stationId,
+                    'previous_status'=> $previousSpecStatus,
+                    'new_status'     => $targetStatus,
+                    'notes'          => $bploNotes,
+                    'actor_type'     => 'bplo_user',
+                    'actor_id'       => (int) $bploUser['id'],
+                    'bplo_user_id'   => (int) $bploUser['id'],
+                ]);
 
                 $pdo->commit();
                 $success = sprintf('Report %s updated to %s.', $refCode, $targetStatus);
@@ -391,6 +424,14 @@ require __DIR__ . '/_layout_top.php';
                 </span>
               </div>
 
+              <div class="form-group">
+                <label class="form-label" for="closure_reason">Closure Reason</label>
+                <textarea class="form-control" id="closure_reason" name="closure_reason" rows="2"><?= e($report['closure_reason'] ?? '') ?></textarea>
+                <span class="text-muted" style="font-size:0.78rem; display:block; margin-top:4px;">
+                  Mandatory, immutable closure rationale recorded when the case is set to Closed.
+                </span>
+              </div>
+
               <div class="bplo-form-actions">
                 <button class="btn btn-primary" type="submit">Save Case Update</button>
               </div>
@@ -406,10 +447,8 @@ require __DIR__ . '/_layout_top.php';
         </div>
         <div class="bplo-grid-2" style="margin-top:12px;">
           <div class="bplo-card" style="margin-bottom:0; padding:16px;">
-            <p><strong>Motorist Name:</strong> <?= e($motorist['full_name'] ?? '—') ?></p>
-            <p><strong>Motorist Email:</strong> <?= e($motorist['email'] ?? '—') ?></p>
-            <p><strong>Motorist Phone:</strong> <?= e($motorist['phone'] ?? '—') ?></p>
-            <p><strong>Vehicle Type:</strong> <?= e($motorist['vehicle_type'] ?? '—') ?></p>
+            <p><strong>Reported By:</strong> <?= e($motorist['full_name'] ?? '—') ?></p>
+            <p><strong>Motorist Reference:</strong> Motorist #<?= e((string) ($motorist['id'] ?? '')) ?></p>
           </div>
           <div class="bplo-card" style="margin-bottom:0; padding:16px;">
             <p><strong>Station:</strong> <?= e($report['station_name']) ?></p>
@@ -520,9 +559,11 @@ require __DIR__ . '/_layout_top.php';
             <span class="bplo-badge badge-under-review"><?= e($report['status_spec']) ?></span>
           </p>
           <p><strong>Closure Reason (BPLO Notes):</strong><br>
-            <?= ($report['status_spec'] === 'Closed' || $report['status_spec'] === 'Dismissed') && ($report['bplo_notes'] !== null && $report['bplo_notes'] !== '')
-              ? e($report['bplo_notes'])
-              : '<span class="text-muted">Not yet closed — closure reason required when status is Closed or Dismissed.</span>' ?>
+            <?= ($report['status_spec'] === 'Closed' || $report['status_spec'] === 'Dismissed') && !empty($report['closure_reason'])
+              ? e($report['closure_reason'])
+              : (($report['status_spec'] === 'Closed' || $report['status_spec'] === 'Dismissed') && !empty($report['bplo_notes'])
+                  ? e($report['bplo_notes'])
+                  : '<span class="text-muted">Not yet closed — closure reason required when status is Closed or Dismissed.</span>') ?>
           </p>
         </div>
       </div>

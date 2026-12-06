@@ -6,6 +6,8 @@
 
 declare(strict_types=1);
 
+use Bplo\Preferences\BploPortalPreferences;
+
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 
 $bploUser = requireBplo();
@@ -17,6 +19,21 @@ $activeNav = 'stations';
 $search = trim((string) ($_GET['search'] ?? ''));
 $statusFilter = (string) ($_GET['account_status'] ?? 'all');
 $onboardingFilter = (string) ($_GET['onboarding'] ?? 'all');
+
+// Restore from the admin's saved cookie preference when no explicit ?-filters are given
+// (PHP Cookie Management: setcookie() / $_COOKIE with HttpOnly, SameSite=Lax).
+$cookieFilters = BploPortalPreferences::getTableFilter('stations');
+$cookieRestored = false;
+if ($_GET['account_status'] ?? null === null) {
+    $statusFilter = $cookieFilters['account_status'] ?? 'all';
+    $cookieRestored = true;
+}
+if ($_GET['onboarding'] ?? null === null) {
+    $onboardingFilter = $cookieFilters['onboarding'] ?? 'all';
+    if (!isset($_GET['account_status'])) {
+        $cookieRestored = true;
+    }
+}
 
 $conditions = [];
 $params = [];
@@ -42,6 +59,13 @@ if ($onboardingFilter === 'onboarded') {
 
 $whereSql = $conditions !== [] ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
+// Remember the admin's effective filter selection as a secure preference cookie.
+BploPortalPreferences::setTableFilter('stations', [
+    'account_status' => $statusFilter,
+    'onboarding'     => $onboardingFilter,
+    'search'         => $search,
+]);
+
 $stmt = $pdo->prepare(
     'SELECT gs.id, gs.station_name, gs.brand, gs.barangay, gs.address, gs.contact_number,
             gs.permit_number, gs.onboarding_completed, gs.is_active,
@@ -63,6 +87,11 @@ require __DIR__ . '/_layout_top.php';
   <div class="bplo-card">
     <div class="bplo-card-header">
       <h2 class="bplo-card-title">Station Records</h2>
+      <?php if ($cookieRestored): ?>
+        <span class="bplo-badge badge-submitted" style="font-size:0.7rem; margin-left:8px;">
+          Filter restored from your saved preference (cookie)
+        </span>
+      <?php endif; ?>
     </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px;">

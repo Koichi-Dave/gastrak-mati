@@ -86,7 +86,7 @@ if (isPost()) {
 
                     logActivity(
                         $pdo,
-                        'bplo',
+                        'bplo_user',
                         (int) $bploUser['id'],
                         'Password Updated',
                         sprintf(

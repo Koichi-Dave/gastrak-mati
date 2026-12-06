@@ -65,7 +65,7 @@ if (isPost()) {
                 $attempts = recordFailedLogin($pdo, 'bplo_users', (int) $user['id']);
                 logActivity(
                     $pdo,
-                    'bplo',
+                    'bplo_user',
                     (int) $user['id'],
                     'BPLO_LOGIN_FAILED',
                     "Failed login attempt #{$attempts} for {$emailInput}"
@@ -90,7 +90,7 @@ if (isPost()) {
 
                 logActivity(
                     $pdo,
-                    'bplo',
+                    'bplo_user',
                     (int) $user['id'],
                     'BPLO_LOGIN_SUCCESS',
                     "BPLO user {$user['email']} ({$user['role']}) signed in."

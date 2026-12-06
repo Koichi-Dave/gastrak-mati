@@ -16,7 +16,7 @@ function logActivity(
     string $action,
     ?string $details = null
 ): bool {
-    $allowedActors = ['bplo', 'station', 'motorist', 'system'];
+    $allowedActors = ['bplo', 'bplo_user', 'station', 'motorist', 'system'];
     if (!in_array($actorType, $allowedActors, true)) {
         $actorType = 'system';
     }

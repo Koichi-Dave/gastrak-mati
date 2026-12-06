@@ -6,6 +6,9 @@
 
 declare(strict_types=1);
 
+use Bplo\Forecasting\LinearTrendForecastStrategy;
+use Bplo\Forecasting\MovingAverageForecastStrategy;
+
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/functions.php';
 
@@ -58,6 +61,7 @@ $stmt = $pdo->prepare(
      WHERE ft.id = :fuel_type_id
        AND ft.is_active = 1
        AND gs.is_active = 1
+       AND gs.onboarding_completed = 1
      ORDER BY fp.effective_at ASC, fp.id ASC'
 );
 $stmt->execute([':fuel_type_id' => (int) $fuelFilter]);
@@ -103,80 +107,21 @@ if ($numHistoryDays < 14 || $numReportingStations < 3) {
         ];
     }
 
-    $n = count($historicalDaily);
-    $xs = array_keys($historicalDaily); // 0, 1, 2, ...
-    $ys = array_column($historicalDaily, 'price');
+    // Behavioral Pattern — Strategy: select the forecasting algorithm at runtime.
+    // @pattern Behavioral — Strategy
+    $strategy = match ($method) {
+        'moving_average' => new MovingAverageForecastStrategy($movingAvgWindow),
+        default          => new LinearTrendForecastStrategy(),
+    };
 
-    // Least-squares linear regression
-    $sumX = array_sum($xs);
-    $sumY = array_sum($ys);
-    $sumXY = 0.0;
-    $sumX2 = 0.0;
-    for ($i = 0; $i < $n; $i++) {
-        $sumXY += $xs[$i] * $ys[$i];
-        $sumX2 += $xs[$i] * $xs[$i];
-    }
-    $denom = $n * $sumX2 - $sumX * $sumX;
-    if ($denom !== 0.0) {
-        $slope = ($n * $sumXY - $sumX * $sumY) / $denom;
-        $intercept = ($sumY - $slope * $sumX) / $n;
-    } else {
-        $slope = 0.0;
-        $intercept = $n > 0 ? $ys[$n - 1] : 0.0;
-    }
+    $result = $strategy->forecast($historicalDaily, (int) $horizon);
+    $forecastDaily = $result['forecast'];
+    $metrics       = $result['metrics'];
 
-    // Moving average: average of last $movingAvgWindow days
-    $maWindow = min($movingAvgWindow, $n);
-    $maValues = array_slice($ys, -$maWindow);
-    $movingAvg = array_sum($maValues) / count($maValues);
-
-    // Residuals and std dev for confidence bounds
-    $residuals = [];
-    for ($i = 0; $i < $n; $i++) {
-        $fitted = $method === 'moving_average' ? $movingAvg : ($slope * $xs[$i] + $intercept);
-        $residuals[] = $ys[$i] - $fitted;
-    }
-    $residualSumSq = array_sum(array_map(static fn($r) => $r * $r, $residuals));
-    $dof = max($n - 2, 1);
-    $stdDev = sqrt($residualSumSq / $dof);
-
-    // MAE: in-sample mean absolute error
-    $mae = 0.0;
-    for ($i = 0; $i < $n; $i++) {
-        $fitted = $method === 'moving_average' ? $movingAvg : ($slope * $xs[$i] + $intercept);
-        $mae += abs($ys[$i] - $fitted);
-    }
-    $mae = round($mae / $n, 2);
-
-    // Generate forecast
-    $lastPrice = (float) end($ys);
-    $lastX = (float) ($n - 1);
-    $horizonDays = (int) $horizon;
-    $forecastDaily = [];
-
-    for ($h = 1; $h <= $horizonDays; $h++) {
-        $fx = $lastX + $h;
-        if ($method === 'moving_average') {
-            $est = $movingAvg;
-        } else {
-            $est = $slope * $fx + $intercept;
-        }
-        $est = round(max($est, 0), 2);
-        $margin = round(1.96 * $stdDev, 2);
-        $forecastDate = date('Y-m-d', strtotime($historicalDates[$n - 1] . ' +' . $h . ' days'));
-        $forecastDaily[] = [
-            'date' => $forecastDate,
-            'price' => $est,
-            'lower' => round(max($est - $margin, 0), 2),
-            'upper' => round($est + $margin, 2),
-        ];
-    }
+    $projChange = (float) ($metrics['proj_change'] ?? 0.0);
+    $lastPrice  = (float) ($metrics['last_price'] ?? 0.0);
 
     // Direction classification based on projected change over horizon
-    $firstForecast = $forecastDaily[0]['price'] ?? $lastPrice;
-    $lastForecast = end($forecastDaily)['price'] ?? $lastPrice;
-    $projChange = round($lastForecast - $firstForecast, 2);
-
     if ($projChange >= $directionThreshold) {
         $direction = 'Rising';
         $directionClass = 'bplo-trend-up';
@@ -189,13 +134,13 @@ if ($numHistoryDays < 14 || $numReportingStations < 3) {
     }
 
     $forecast = [
-        'slope' => round($slope, 4),
-        'intercept' => round($intercept, 4),
-        'moving_avg' => round($movingAvg, 2),
-        'std_dev' => round($stdDev, 2),
-        'mae' => $mae,
-        'direction' => $direction,
-        'proj_change' => $projChange,
+        'slope'      => (float) ($metrics['slope'] ?? 0.0),
+        'intercept'  => (float) ($metrics['intercept'] ?? 0.0),
+        'moving_avg' => (float) ($metrics['moving_avg'] ?? $metrics['intercept'] ?? 0.0),
+        'std_dev'    => (float) ($metrics['std_dev'] ?? 0.0),
+        'mae'        => (float) ($metrics['mae'] ?? 0.0),
+        'direction'  => $direction,
+        'proj_change'=> $projChange,
         'last_price' => $lastPrice,
     ];
 

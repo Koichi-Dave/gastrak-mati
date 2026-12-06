@@ -73,6 +73,7 @@ if (!defined('GASTRAK_AUTOLOADER_REGISTERED')) {
         $prefixes = [
             'GasTrak\\'  => SRC_PATH . DIRECTORY_SEPARATOR,
             'Patterns\\' => SRC_PATH . DIRECTORY_SEPARATOR . 'Patterns' . DIRECTORY_SEPARATOR,
+            'Bplo\\'     => PUBLIC_PATH . DIRECTORY_SEPARATOR . 'bplo' . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR,
         ];
 
         foreach ($prefixes as $prefix => $baseDir) {

@@ -6,6 +6,8 @@
 
 declare(strict_types=1);
 
+use Bplo\Preferences\BploPortalPreferences;
+
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 
 $bploUser = requireBplo();
@@ -17,9 +19,25 @@ $activeNav = 'prices-current';
 $outdatedDays = (int) (defined('OUTDATED_DAYS_DEFAULT') ? OUTDATED_DAYS_DEFAULT : 7);
 $cutoffDate = (new DateTimeImmutable())->modify('-' . $outdatedDays . ' days')->format('Y-m-d H:i:s');
 
-// Filters
-$fuelFilter = (string) ($_GET['fuel_type'] ?? 'all');
-$priceStatusFilter = (string) ($_GET['price_status'] ?? 'all');
+// Filters: explicit ?-parameters win; otherwise restore from the admin's
+// saved cookie preference (PHP Cookie Management: setcookie() / $_COOKIE).
+$cookieRestored = false;
+$cookieFilters = BploPortalPreferences::getTableFilter('prices-current');
+
+if ($_GET['fuel_type'] ?? null === null) {
+    $fuelFilter = $cookieFilters['fuel_type'] ?? 'all';
+    $cookieRestored = true;
+} else {
+    $fuelFilter = (string) ($_GET['fuel_type'] ?? 'all');
+}
+if ($_GET['price_status'] ?? null === null) {
+    $priceStatusFilter = $cookieFilters['price_status'] ?? 'all';
+    if (!isset($_GET['fuel_type'])) {
+        $cookieRestored = true;
+    }
+} else {
+    $priceStatusFilter = (string) ($_GET['price_status'] ?? 'all');
+}
 $searchFilter = trim((string) ($_GET['search'] ?? ''));
 
 // Build conditions with UNIQUE named placeholders (PDO::ATTR_EMULATE_PREPARES = false)
@@ -64,6 +82,13 @@ $stmt = $pdo->prepare(
 $stmt->execute($params);
 $currentPrices = $stmt->fetchAll();
 
+// Remember the admin's effective filter selection as a secure preference cookie.
+BploPortalPreferences::setTableFilter('prices-current', [
+    'fuel_type'     => $fuelFilter,
+    'price_status'  => $priceStatusFilter,
+    'search'        => $searchFilter,
+]);
+
 // Fuel types for filter dropdown
 $fuelTypes = $pdo->query('SELECT id, name, code FROM fuel_types WHERE is_active = 1 ORDER BY sort_order ASC, id ASC')->fetchAll();
 
@@ -106,11 +131,16 @@ require __DIR__ . '/_layout_top.php';
   <div class="bplo-card">
     <div class="bplo-card-header">
       <h2 class="bplo-card-title">Current Fuel Prices</h2>
-      <span class="text-muted" style="font-size:0.8rem;">
-        Latest Submitted Price per station &amp; fuel type — never BPLO-verified pump prices.
-        Outdated threshold: &plusmn;<?= e($outdatedDays) ?> days.
-      </span>
-    </div>
+        <span class="text-muted" style="font-size:0.8rem;">
+          Latest Submitted Price per station &amp; fuel type — never BPLO-verified pump prices.
+          Outdated threshold: &plusmn;<?= e($outdatedDays) ?> days.
+        </span>
+        <?php if ($cookieRestored): ?>
+          <span class="bplo-badge badge-submitted" style="font-size:0.7rem; margin-left:8px;">
+            Filter restored from your saved preference (cookie)
+          </span>
+        <?php endif; ?>
+      </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px; flex-wrap:wrap;">
       <div class="form-group" style="display:inline-flex; align-items:center; gap:8px; margin:0;">

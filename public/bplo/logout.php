@@ -20,7 +20,7 @@ if (!empty($_SESSION['bplo_user']) && is_array($_SESSION['bplo_user'])) {
             $pdo = getDB();
             logActivity(
                 $pdo,
-                'bplo',
+                'bplo_user',
                 $bploUserId,
                 'BPLO Logout',
                 $bploEmail !== '' ? "BPLO user {$bploEmail} signed out." : 'BPLO user signed out.'

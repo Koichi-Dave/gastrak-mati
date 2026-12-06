@@ -76,7 +76,7 @@ final class DiscrepancyAuditObserver extends DiscrepancyObserver
 
         $status = trim((string) ($reportData['new_status'] ?? $reportData['status'] ?? ''));
         if (in_array($normalizedEvent, self::STATUS_EVENTS, true) || in_array($status, self::ALLOWED_BPLO_STATUSES, true)) {
-            $actorType = (string) ($reportData['actor_type'] ?? 'bplo');
+            $actorType = 'bplo_user';
             $actorId = (int) ($reportData['actor_id'] ?? $reportData['bplo_user_id'] ?? 0);
             $previousStatus = trim((string) ($reportData['previous_status'] ?? ''));
             $notes = trim((string) ($reportData['notes'] ?? $reportData['bplo_notes'] ?? ''));
