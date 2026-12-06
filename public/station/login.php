@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
+require_once dirname(__DIR__, 2) . '/includes/station_account_setup.php';
 
 initSession();
 
@@ -18,11 +19,20 @@ if (isset($_GET['logout'])) {
 }
 
 if (!empty($_SESSION['station_user'])) {
-    if (empty($_SESSION['station_user']['onboarding_completed'])) {
+    if (
+        !empty($_SESSION['station_user']['must_complete_registration'])
+        || empty($_SESSION['station_user']['onboarding_completed'])
+    ) {
         redirect(BASE_URL . '/station/onboarding.php');
+    }
+    if (!empty($_SESSION['station_user']['must_change_password'])) {
+        redirect(BASE_URL . '/station/change-password.php');
     }
     redirect(BASE_URL . '/station/index.php');
 }
+
+$pdo = getDB();
+ensureStationAccountSetupColumns($pdo);
 
 $error = null;
 $emailInput = '';
@@ -43,7 +53,6 @@ if (isPost()) {
         $error = 'Please enter both your station email and password.';
     } else {
         try {
-            $pdo = getDB();
             $stmt = $pdo->prepare(
                 'SELECT
                     sa.id AS account_id,
@@ -51,6 +60,8 @@ if (isPost()) {
                     sa.full_name,
                     sa.email,
                     sa.password_hash,
+                    sa.must_complete_registration,
+                    sa.must_change_password,
                     sa.is_active AS account_active,
                     sa.failed_login_attempts,
                     sa.locked_until,
@@ -102,6 +113,8 @@ if (isPost()) {
                     'brand'                => $account['brand'],
                     'barangay'             => $account['barangay'],
                     'onboarding_completed' => (int) $account['onboarding_completed'],
+                    'must_complete_registration' => (int) $account['must_complete_registration'],
+                    'must_change_password' => (int) $account['must_change_password'],
                 ];
 
                 logActivity(
@@ -112,8 +125,14 @@ if (isPost()) {
                     "Signed in to station #{$account['station_id']} ({$account['station_name']})"
                 );
 
-                if (empty($account['onboarding_completed'])) {
+                if (
+                    !empty($account['must_complete_registration'])
+                    || empty($account['onboarding_completed'])
+                ) {
                     redirect(BASE_URL . '/station/onboarding.php');
+                }
+                if (!empty($account['must_change_password'])) {
+                    redirect(BASE_URL . '/station/change-password.php');
                 }
                 redirect(BASE_URL . '/station/index.php');
             }

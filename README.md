@@ -56,6 +56,18 @@ Ensure the web server can write to `storage/uploads/boards/`, `storage/uploads/e
 
 ---
 
+## First-Time Station Manager Registration
+
+1. A BPLO user opens `/public/bplo/station-accounts.php`, selects an active registered station without an account, and enters the manager's email address.
+2. GasTrak creates the station-linked account and generates a temporary password. The password is shown once to the BPLO user; provide it to the manager through a secure channel. It is stored only as a password hash and is not included in the audit log.
+3. The manager signs in at `/public/station/login.php` with the provisioned email and temporary password.
+4. The manager completes station name, full address, barangay, contact number, operator name, and operator email. These details update the shared `gasoline_stations` and `station_accounts` records, so connected BPLO and public portal views use the latest information.
+5. The manager must set a new password before the station dashboard is accessible. Registration and password changes are recorded in `activity_logs`.
+
+The schema includes the account setup flags. Existing databases add these columns safely when the station login, registration, password-change, or BPLO account-provisioning page is opened.
+
+---
+
 ## Team Branch & Folder Ownership (3-Developer Workflow)
 
 To avoid merge conflicts, each developer works in their own feature branch (`feat/dev1-motorist`, `feat/dev2-station`, `feat/dev3-bplo`) and owns their designated portal directory:
@@ -87,6 +99,7 @@ A lightweight PSR-4 autoloader is registered in `config/constants.php` (mapping 
   - `ReportExporterFactory::create(string $format): ReportExporterInterface` instantiates:
     - `CsvReportExporter` (`'csv'`): streams UTF-8 CSV exports with `csvSafe()` formula-injection protection on every cell.
     - `HtmlPrintReportExporter` (`'html'` / `'print'`): renders a print-ready BPLO report layout (`window.print()`).
+  - Used by `public/bplo/export-reports.php` to export city-wide discrepancy reports in CSV or print-ready HTML.
   ```php
   use GasTrak\Patterns\Creational\ReportExporterFactory;
 
@@ -108,10 +121,15 @@ A lightweight PSR-4 autoloader is registered in `config/constants.php` (mapping 
   $facade = new PriceSubmissionFacade($pdo);
   $result = $facade->publishPrice($stationId, $accountId, $fuelTypeId, 62.50, $effectiveAt, $photoPath);
   ```
+  - Used by Station Fuel Price Management and Fuel Type Management so both entry points share the same publication workflow.
 
 ### 3. Behavioral Pattern
+- **Observer (`src/Patterns/Behavioral/StationHoursSubject.php`)**:
+  - `StationHoursSubject` dispatches committed stock and operating-hours changes to `StationHoursObserverInterface` observers.
+  - `StationHoursAuditObserver` records the change in `activity_logs` inside the same database transaction as the station update.
+  - The same subject/observer structure supports adding further reactions without coupling them to the form handler.
 - **Observer (`src/Patterns/Behavioral/DiscrepancyObserver.php`)**:
-  - `DiscrepancySubject` (`attach()`, `detach()`, `notify()`) dispatches discrepancy lifecycle events to `DiscrepancyObserverInterface` observers:
+  - `DiscrepancySubject` (`attach()`, `detach()`, `notify()`) provides dispatch for discrepancy lifecycle events to `DiscrepancyObserverInterface` observers:
     - `StationAlertObserver`: notifies the target station via `notifyStationDiscrepancy()` on new discrepancy submissions **without ever exposing motorist identity**.
     - `DiscrepancyAuditObserver`: logs discrepancy submissions and BPLO investigation status updates (`Under Review`, `Contacted Station`, `Resolved`, `Referred to DOE`, `Closed`) into `activity_logs`.
   ```php

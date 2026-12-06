@@ -239,6 +239,7 @@ if (isPost()) {
 
                 // Publish optional initial pump price immediately
                 if ($initialPrice !== null) {
+                    // Structural Facade reuses the same publication workflow as price management.
                     $facade = new PriceSubmissionFacade($pdo);
                     $pubRes = $facade->publishPrice($stationId, $accountId, $fuelTypeId, $initialPrice, null, null, 'Initial fuel grade price');
                     if (empty($pubRes['success'])) {
@@ -671,10 +672,9 @@ renderStationShellStart($station, 'Fuel Type Management', 'fuel-types', 'OPERATI
 ?>
 
 <div class="page-header">
-  <div class="page-eyebrow">STATION / FUEL TYPE MANAGEMENT</div>
+  <div class="page-eyebrow"></div>
   <h1 class="page-title">Fuel Type Management</h1>
   <p class="page-subtitle">
-    <?= e($station['station_name']) ?> &middot; Add, edit, or deactivate fuel grades offered by your station. Active grades automatically appear in Fuel Price Management and Stock Management.
   </p>
 </div>
 
@@ -853,7 +853,7 @@ renderStationShellStart($station, 'Fuel Type Management', 'fuel-types', 'OPERATI
           name="description"
           rows="3"
           maxlength="255"
-          placeholder="Describe fuel grade, octane rating, or formulation..."
+          placeholder
         ><?= e($formValues['description']) ?></textarea>
       </div>
 
@@ -870,7 +870,7 @@ renderStationShellStart($station, 'Fuel Type Management', 'fuel-types', 'OPERATI
             maxlength="30"
             <?= $formMode === 'edit' ? 'required' : '' ?>
             value="<?= e($formValues['code']) ?>"
-            placeholder="Auto-generated if blank"
+            placeholder
             style="text-transform: uppercase;"
           >
         </div>
@@ -900,7 +900,6 @@ renderStationShellStart($station, 'Fuel Type Management', 'fuel-types', 'OPERATI
             placeholder="Leave blank to set in Fuel Price Management"
           >
           <span class="text-muted" style="font-size: 0.78rem;">
-            New fuel types automatically appear in Fuel Price Management and Stock Management.
           </span>
         </div>
       <?php endif; ?>

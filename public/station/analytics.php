@@ -316,11 +316,10 @@ renderStationShellStart($station, 'Station Analytics', 'analytics', 'INSIGHTS', 
 ?>
 
 <div class="page-header">
-  <div class="page-eyebrow">STATION / ANALYTICS</div>
+  <div class="page-eyebrow"></div>
   <h1 class="page-title">Station Analytics</h1>
   <p class="page-subtitle">
-    Price trends use price records’ submission timestamps and show the last published price for each day. Consumer reports are read-only.
-  </p>
+    </p>
 </div>
 
 <?php if ($flash !== null): ?>
@@ -353,7 +352,6 @@ renderStationShellStart($station, 'Station Analytics', 'analytics', 'INSIGHTS', 
   <article class="analytics-metric-card">
     <span class="analytics-metric-label">Consumer Reports · 30 Days</span>
     <strong class="analytics-metric-value"><?= e((string) $discrepancyRecent) ?></strong>
-    <span class="analytics-metric-detail"><?= e((string) $openDiscrepancies) ?> open · <?= e((string) $discrepancyTotal) ?> all time</span>
   </article>
 </section>
 

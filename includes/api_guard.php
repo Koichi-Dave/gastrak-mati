@@ -231,6 +231,18 @@ function requireApiAuth(?string $requiredPortal = null): array
         apiError('Missing or invalid X-CSRF-Token header.', 403);
     }
 
+    if ($matchedPortal === 'station') {
+        if (
+            !empty($matchedUser['must_complete_registration'])
+            || empty($matchedUser['onboarding_completed'])
+        ) {
+            apiError('Complete station registration before using the station API.', 403);
+        }
+        if (!empty($matchedUser['must_change_password'])) {
+            apiError('Change your temporary password before using the station API.', 403);
+        }
+    }
+
     return [
         'auth_type' => 'session',
         'portal'    => $matchedPortal,

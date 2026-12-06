@@ -55,18 +55,17 @@ function renderStationShellStart(
 
     $navGroups = [
         'OPERATIONS' => [
-            ['key' => 'dashboard',   'label' => 'Station Dashboard',            'href' => BASE_URL . '/station/index.php'],
-            ['key' => 'prices',      'label' => 'Fuel Price Management',        'href' => BASE_URL . '/station/prices.php'],
+            ['key' => 'dashboard',   'label' => 'Dashboard',            'href' => BASE_URL . '/station/index.php'],
+            ['key' => 'prices',      'label' => 'Fuel Price Updates',        'href' => BASE_URL . '/station/prices.php'],
             ['key' => 'stock-hours', 'label' => 'Live Stock & Operating Hours', 'href' => BASE_URL . '/station/stock-hours.php'],
-            ['key' => 'fuel-types',  'label' => 'Fuel Type Management',         'href' => BASE_URL . '/station/fuel-types.php'],
+            ['key' => 'fuel-types',  'label' => 'Manage Fuel Types',         'href' => BASE_URL . '/station/fuel-types.php'],
         ],
         'INSIGHTS' => [
             ['key' => 'history',     'label' => 'Price History & Audit Trail',  'href' => BASE_URL . '/station/history.php'],
-            ['key' => 'analytics',   'label' => 'Station Analytics',            'href' => BASE_URL . '/station/analytics.php'],
+            ['key' => 'analytics',   'label' => 'Analytics',            'href' => BASE_URL . '/station/analytics.php'],
         ],
         'STATION' => [
-            ['key' => 'profile',     'label' => 'Station Profile & Settings',   'href' => BASE_URL . '/station/profile.php'],
-            ['key' => 'inbox',       'label' => 'Notifications & Inbox',        'href' => BASE_URL . '/station/inbox.php', 'badge' => $unreadNotifs],
+            ['key' => 'profile',     'label' => 'Profile & Settings',   'href' => BASE_URL . '/station/profile.php'],
         ],
     ];
     ?>
@@ -133,11 +132,26 @@ function renderStationShellStart(
             aria-label="Toggle navigation menu"
             aria-expanded="false"
           >&#9776;</button>
-          <span class="topbar-breadcrumb"><?= e(strtoupper($stationName)) ?> / <?= e(strtoupper($sectionLabel)) ?></span>
+          <span class="topbar-breadcrumb"><?= e(strtoupper($stationName)) ?></span>
         </div>
         <div class="topbar-actions">
           <a class="topbar-pill-btn" href="<?= e(BASE_URL) ?>/station/profile.php">
             <?= e($shortManager) ?> &middot; Settings
+          </a>
+          <a
+            class="topbar-notification-link<?= $activeNav === 'inbox' ? ' is-active' : '' ?>"
+            href="<?= e(BASE_URL) ?>/station/inbox.php"
+            aria-label="Notifications<?= $unreadNotifs > 0 ? ', ' . e((string) $unreadNotifs) . ' unread' : '' ?>"
+            title="Notifications"
+            <?= $activeNav === 'inbox' ? 'aria-current="page"' : '' ?>
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+              <path d="M10 21h4" />
+            </svg>
+            <?php if ($unreadNotifs > 0): ?>
+              <span class="topbar-notification-badge"><?= e($unreadNotifs > 99 ? '99+' : (string) $unreadNotifs) ?></span>
+            <?php endif; ?>
           </a>
           <a class="topbar-pill-btn" href="<?= e(BASE_URL) ?>/station/login.php?logout=1">Logout</a>
         </div>

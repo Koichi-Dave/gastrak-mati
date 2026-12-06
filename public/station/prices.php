@@ -232,6 +232,7 @@ if (isPost()) {
     }
 
     if (empty($errors) && $effectiveAtSql !== null) {
+        // Structural Facade keeps each price publication on the shared workflow.
         $facade = new PriceSubmissionFacade($pdo);
         $publishedResults = [];
 
@@ -349,11 +350,6 @@ if (isPost()) {
 $flash = getFlash();
 $unreadCount = stationUnreadCount($pdo, $stationId);
 
-// Latest effective timestamp across station's fuel_prices
-$lastEffStmt = $pdo->prepare('SELECT MAX(effective_at) FROM fuel_prices WHERE station_id = :station_id');
-$lastEffStmt->execute([':station_id' => $stationId]);
-$lastEffectiveRaw = $lastEffStmt->fetchColumn() ?: null;
-
 $stockBadgeMap = [
     'available'    => ['label' => 'Available',    'class' => 'badge-success'],
     'low'          => ['label' => 'Low Stock',    'class' => 'badge-warning'],
@@ -364,10 +360,9 @@ renderStationShellStart($station, 'Fuel Price Management', 'prices', 'OPERATIONS
 ?>
 
 <div class="page-header">
-  <div class="page-eyebrow">STATION / FUEL PRICE MANAGEMENT</div>
+  <div class="page-eyebrow"></div>
   <h1 class="page-title">Fuel Price Management</h1>
   <p class="page-subtitle">
-    <?= e($stationMeta['station_name']) ?> &middot; Publish live pump rates, attach board evidence, and sync with the Motorist &amp; BPLO portals.
   </p>
 </div>
 
@@ -529,54 +524,15 @@ renderStationShellStart($station, 'Fuel Price Management', 'prices', 'OPERATIONS
         </div>
 
         <div class="action-row" style="margin-bottom: 0; margin-top: 16px;">
-          <button type="submit" class="btn btn-primary">Publish Prices Immediately</button>
+          <button type="submit" class="btn btn-primary">Publish Prices</button>
           <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/station/index.php">Back to Dashboard</a>
         </div>
       </form>
     <?php endif; ?>
   </section>
 
-  <!-- Right Column: Publication Sync & Current Board Photo Evidence -->
+  <!-- Right Column: Current Board Photo Evidence -->
   <div>
-    <section class="dash-card" aria-labelledby="sync-status-heading">
-      <div class="dash-card-header">
-        <h2 class="dash-card-title" id="sync-status-heading">Live Publication &amp; Portal Sync</h2>
-        <span class="badge badge-success">Instant</span>
-      </div>
-
-      <ul class="sync-checklist">
-        <li>
-          <span class="sync-check-dot">&#10003;</span>
-          <div>
-            <strong>Immediate Publication:</strong> New rates take effect right away with no manual BPLO approval hold.
-          </div>
-        </li>
-        <li>
-          <span class="sync-check-dot">&#10003;</span>
-          <div>
-            <strong>Automatic BPLO Notification:</strong> BPLO staff are automatically alerted in their portal when prices update.
-          </div>
-        </li>
-        <li>
-          <span class="sync-check-dot">&#10003;</span>
-          <div>
-            <strong>Motorist Portal Sync:</strong> Active rates (<code>is_current = 1</code>) and station status synchronize immediately with the public price board.
-          </div>
-        </li>
-      </ul>
-
-      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); font-size: 0.82rem;">
-        <div class="text-muted">
-          Last synced update:
-          <strong><?= e($lastEffectiveRaw ? date('M j, Y · g:i A', strtotime((string) $lastEffectiveRaw)) : 'Not yet published') ?></strong>
-        </div>
-        <div style="margin-top: 8px; display: flex; gap: 12px; flex-wrap: wrap;">
-          <a href="<?= e(BASE_URL) ?>/index.php" target="_blank" rel="noopener">View Public Price Board &rarr;</a>
-          <a href="<?= e(BASE_URL) ?>/motorist/station-details.php?id=<?= e((string) $stationId) ?>" target="_blank" rel="noopener">Motorist Station Page &rarr;</a>
-        </div>
-      </div>
-    </section>
-
     <section class="dash-card" aria-labelledby="board-evidence-heading">
       <div class="dash-card-header">
         <h2 class="dash-card-title" id="board-evidence-heading">Current Price Board Evidence</h2>

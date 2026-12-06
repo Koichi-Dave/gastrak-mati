@@ -9,6 +9,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/station_hours.php';
 require_once __DIR__ . '/_layout.php';
 
 $station = requireStation();
@@ -16,6 +17,9 @@ $stationId = (int) $station['station_id'];
 $accountId = (int) $station['account_id'];
 
 $pdo = getDB();
+ensureStationHoursColumns($pdo);
+$effectiveHoursSql = stationEffectiveOperatingHoursSql('gs');
+$effectiveStatusSql = stationEffectiveOperatingStatusSql('gs');
 
 // Handle inline notification mark-as-read actions
 if (isPost()) {
@@ -64,7 +68,7 @@ $flash = getFlash();
 
 // 1. Station Overview (fresh from DB for live status & manager details)
 $overviewStmt = $pdo->prepare(
-    'SELECT
+    "SELECT
         gs.id,
         gs.station_name,
         gs.brand,
@@ -72,20 +76,21 @@ $overviewStmt = $pdo->prepare(
         gs.barangay,
         gs.address,
         gs.contact_number,
-        gs.operating_hours,
-        gs.operating_status,
+        {$effectiveHoursSql} AS operating_hours,
+        {$effectiveStatusSql} AS operating_status,
+        (gs.temporary_hours_starts_at <= NOW() AND gs.temporary_hours_ends_at > NOW()) AS is_temporary_hours_active,
+        gs.temporary_hours_starts_at,
+        gs.temporary_hours_ends_at,
         gs.stock_status,
-        gs.is_active AS station_active,
         sa.id AS account_id,
         sa.full_name AS manager_name,
         sa.email AS manager_email,
-        sa.is_active AS account_active,
         sa.last_login_at
      FROM gasoline_stations gs
      INNER JOIN station_accounts sa ON sa.station_id = gs.id
      WHERE gs.id = :station_id
        AND sa.id = :account_id
-     LIMIT 1'
+     LIMIT 1"
 );
 $overviewStmt->execute([
     ':station_id' => $stationId,
@@ -97,6 +102,8 @@ if (!$overview) {
     logoutPortalSession('station_user');
     redirect(BASE_URL . '/station/login.php');
 }
+
+$temporaryHoursActive = (bool) $overview['is_temporary_hours_active'];
 
 // Keep session snapshot aligned with current DB profile
 $_SESSION['station_user']['station_name'] = $overview['station_name'];
@@ -223,6 +230,61 @@ $actionLabels = [
     'CLARIFICATION_REPLIED' => 'BPLO Clarification Submitted',
 ];
 
+$formatAuditValue = static function (mixed $value): string {
+    if ($value === null || $value === '') {
+        return 'Not set';
+    }
+
+    $value = (string) $value;
+    $statusLabels = [
+        'available' => 'Available',
+        'low' => 'Low Stock',
+        'out_of_stock' => 'Out of Stock',
+        'open' => 'Open',
+        'limited' => 'Limited',
+        'closed' => 'Closed',
+    ];
+    if (isset($statusLabels[$value])) {
+        return $statusLabels[$value];
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value) === 1) {
+        return date('M j, Y · g:i A', strtotime($value));
+    }
+
+    return $value;
+};
+$formatAuditDetails = static function (string $details) use ($formatAuditValue): string {
+    $changes = json_decode($details, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($changes) || $changes === []) {
+        return $details;
+    }
+
+    $formatted = [];
+    foreach ($changes as $field => $change) {
+        if (
+            !is_string($field)
+            || !is_array($change)
+            || !array_key_exists('from', $change)
+            || !array_key_exists('to', $change)
+        ) {
+            return $details;
+        }
+
+        if ($field === 'Overall fuel availability') {
+            $field = 'Overall stock';
+        } elseif (str_starts_with($field, 'Fuel availability: ')) {
+            $field = substr($field, strlen('Fuel availability: ')) . ' stock';
+        }
+
+        $formatted[] = $field . ': '
+            . $formatAuditValue($change['from'])
+            . ' → '
+            . $formatAuditValue($change['to']);
+    }
+
+    return implode(' · ', $formatted);
+};
+
 $recentActivities = [];
 $hasLoggedPriceUpdate = false;
 
@@ -235,7 +297,7 @@ foreach ($rawLogs as $log) {
     $recentActivities[] = [
         'timestamp' => (string) $log['created_at'],
         'activity'  => $label,
-        'details'   => (string) ($log['details'] ?? ''),
+        'details'   => $formatAuditDetails((string) ($log['details'] ?? '')),
         'manager'   => $managerDisplayName,
     ];
 }
@@ -290,7 +352,9 @@ $notifStmt = $pdo->prepare(
      FROM notifications
      WHERE recipient_type = \'station\'
        AND recipient_id = :station_id
-     ORDER BY is_read ASC, created_at DESC, id DESC
+     ORDER BY CASE WHEN notification_type = \'weekly_reminder\' THEN 0 ELSE 1 END,
+              created_at DESC,
+              id DESC
      LIMIT 6'
 );
 $notifStmt->execute([':station_id' => $stationId]);
@@ -328,11 +392,16 @@ foreach ($annStmt->fetchAll() as $ann) {
 }
 
 usort($notifications, static function (array $a, array $b): int {
-    $readCmp = (int) $a['is_read'] <=> (int) $b['is_read'];
-    if ($readCmp !== 0) {
-        return $readCmp;
+    $aIsReminder = $a['notification_type'] === 'weekly_reminder';
+    $bIsReminder = $b['notification_type'] === 'weekly_reminder';
+    if ($aIsReminder !== $bIsReminder) {
+        return $aIsReminder ? -1 : 1;
     }
-    return strtotime((string) $b['created_at']) <=> strtotime((string) $a['created_at']);
+    $dateCmp = strtotime((string) $b['created_at']) <=> strtotime((string) $a['created_at']);
+    if ($dateCmp !== 0) {
+        return $dateCmp;
+    }
+    return (int) ($b['id'] ?? 0) <=> (int) ($a['id'] ?? 0);
 });
 $notifications = array_slice($notifications, 0, 6);
 
@@ -373,7 +442,6 @@ renderStationShellStart($station, 'Station Dashboard', 'dashboard', 'OPERATIONS'
 <div class="page-header">
   <div class="page-eyebrow"></div>
   <h1 class="page-title">Station Dashboard</h1>
-  <p class="page-subtitle"><?= e($overview['station_name']) ?> &middot; Operations overview</p>
 </div>
 
 <?php if ($flash !== null): ?>
@@ -402,14 +470,20 @@ renderStationShellStart($station, 'Station Dashboard', 'dashboard', 'OPERATIONS'
 <?php endif; ?>
 
 <div class="action-row">
-  <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/station/prices.php">Review Prices Now</a>
+  <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/station/history.php">Review Prices Now</a>
   <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/station/stock-hours.php">Update Stock &amp; Hours</a>
 </div>
 
 <!-- Station Overview & Last Price Update -->
 <section class="dash-card" aria-labelledby="station-overview-heading">
   <div class="dash-card-header">
-    <h2 class="dash-card-title" id="station-overview-heading">Station Overview</h2>
+    <div class="overview-title-group">
+      <h2 class="dash-card-title" id="station-overview-heading">Station Overview</h2>
+      <div class="overview-status-badges" role="group" aria-label="Station live status">
+        <span class="badge status-pill-emphasis <?= e($stationOpBadge['class']) ?>">Status: <?= e($stationOpBadge['label']) ?></span>
+        <span class="badge status-pill-emphasis <?= e($stationStockBadge['class']) ?>">Overall Stock: <?= e($stationStockBadge['label']) ?></span>
+      </div>
+    </div>
     <a class="dash-card-link" href="<?= e(BASE_URL) ?>/station/profile.php">Edit Profile &rarr;</a>
   </div>
 
@@ -431,6 +505,9 @@ renderStationShellStart($station, 'Station Dashboard', 'dashboard', 'OPERATIONS'
       <p>
         Permit No.: <strong><?= e($overview['permit_number']) ?></strong> &middot;
         Hours: <?= e($overview['operating_hours']) ?>
+        <?php if ($temporaryHoursActive): ?>
+          <span class="badge badge-warning">Temporary Schedule</span>
+        <?php endif; ?>
       </p>
     </div>
 
@@ -450,16 +527,6 @@ renderStationShellStart($station, 'Station Dashboard', 'dashboard', 'OPERATIONS'
     </div>
   </div>
 </section>
-
-<div class="status-pill-row" aria-label="Station live status">
-  <?php if (!empty($overview['station_active']) && !empty($overview['account_active'])): ?>
-    <span class="badge badge-success">Active</span>
-  <?php else: ?>
-    <span class="badge badge-danger">Inactive</span>
-  <?php endif; ?>
-  <span class="badge <?= e($stationOpBadge['class']) ?>">Status: <?= e($stationOpBadge['label']) ?></span>
-  <span class="badge <?= e($stationStockBadge['class']) ?>">Overall Stock: <?= e($stationStockBadge['label']) ?></span>
-</div>
 
 <!-- Current Prices of All Fuel Types -->
 <section aria-labelledby="current-prices-heading">
@@ -580,7 +647,7 @@ renderStationShellStart($station, 'Station Dashboard', 'dashboard', 'OPERATIONS'
             <button type="submit" class="btn btn-secondary btn-xs">Mark All Read</button>
           </form>
         <?php endif; ?>
-        <a class="dash-card-link" href="<?= e(BASE_URL) ?>/station/inbox.php">Open Inbox &rarr;</a>
+        <a class="dash-card-link" href="<?= e(BASE_URL) ?>/station/inbox.php">All Notifications &rarr;</a>
       </div>
     </div>
 

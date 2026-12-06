@@ -26,6 +26,7 @@ $bploUser = requireBplo();
     <a class="topbar-brand" href="<?= e(BASE_URL) ?>/bplo/index.php"><?= e(APP_NAME) ?> — BPLO Portal</a>
     <nav class="topbar-nav">
       <a href="<?= e(BASE_URL) ?>/bplo/stations.php">Stations</a>
+      <a href="<?= e(BASE_URL) ?>/bplo/station-accounts.php">Station Accounts</a>
       <a href="<?= e(BASE_URL) ?>/bplo/prices-current.php">Current Prices</a>
       <a href="<?= e(BASE_URL) ?>/bplo/reports.php">Reports</a>
       <a href="<?= e(BASE_URL) ?>/bplo/analytics.php">Analytics</a>

@@ -1,40 +1,340 @@
 <?php
 /**
- * Gasoline Station Portal — Inbox & BPLO Notices (Stub)
+ * Gasoline Station Portal — Notifications & Announcements
  * Owner: Developer 2
  */
 
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once __DIR__ . '/_layout.php';
 
 $station = requireStation();
+$stationId = (int) $station['station_id'];
+$pdo = getDB();
+$errors = [];
 
-// TODO (Dev 2): Display notifications for recipient_type='station' AND recipient_id=$station['station_id']
-// (discrepancy alerts without motorist identity, BPLO clarification prompts, weekly reminders, and announcements) + response submission.
+if (isPost()) {
+    $action = (string) ($_POST['action'] ?? '');
+    $token = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : null;
+
+    if (!verifyCsrfToken($token)) {
+        $errors[] = 'Your security token expired. Please refresh the page and try again.';
+    } elseif ($action === 'mark_read') {
+        $notificationId = filter_var($_POST['notification_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($notificationId === false || $notificationId <= 0) {
+            $errors[] = 'Select a valid notification to mark as read.';
+        } else {
+            $markReadStmt = $pdo->prepare(
+                'UPDATE notifications
+                 SET is_read = 1
+                 WHERE id = :notification_id
+                   AND recipient_type = \'station\'
+                   AND recipient_id = :station_id
+                   AND is_read = 0'
+            );
+            $markReadStmt->execute([
+                ':notification_id' => $notificationId,
+                ':station_id' => $stationId,
+            ]);
+            setFlash('success', $markReadStmt->rowCount() > 0
+                ? 'Notification marked as read.'
+                : 'That notification is already read or no longer available.');
+            redirect(BASE_URL . '/station/inbox.php');
+        }
+    } elseif ($action === 'mark_all_read') {
+        $markAllReadStmt = $pdo->prepare(
+            'UPDATE notifications
+             SET is_read = 1
+             WHERE recipient_type = \'station\'
+               AND recipient_id = :station_id
+               AND is_read = 0'
+        );
+        $markAllReadStmt->execute([':station_id' => $stationId]);
+        setFlash('success', sprintf('%d notification(s) marked as read.', $markAllReadStmt->rowCount()));
+        redirect(BASE_URL . '/station/inbox.php');
+    } else {
+        $errors[] = 'The requested inbox action is not supported.';
+    }
+}
+
+$filter = (string) ($_GET['filter'] ?? 'all');
+if (!in_array($filter, ['all', 'unread', 'read'], true)) {
+    $filter = 'all';
+}
+
+$where = [
+    'n.recipient_type = \'station\'',
+    'n.recipient_id = :station_id',
+];
+$params = [':station_id' => $stationId];
+if ($filter === 'unread') {
+    $where[] = 'n.is_read = 0';
+} elseif ($filter === 'read') {
+    $where[] = 'n.is_read = 1';
+}
+$whereSql = implode(' AND ', $where);
+
+$countStmt = $pdo->prepare("SELECT COUNT(*) FROM notifications n WHERE {$whereSql}");
+$countStmt->execute($params);
+$totalNotifications = (int) $countStmt->fetchColumn();
+
+$pageSize = 25;
+$totalPages = max(1, (int) ceil($totalNotifications / $pageSize));
+$requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+$currentPage = $requestedPage === false || $requestedPage < 1 ? 1 : min($requestedPage, $totalPages);
+$offset = ($currentPage - 1) * $pageSize;
+
+$notificationStmt = $pdo->prepare(
+    "SELECT
+        n.id,
+        n.notification_type,
+        n.title,
+        n.message,
+        n.related_report_id,
+        n.is_read,
+        n.created_at,
+        r.reference_code,
+        r.reported_price,
+        r.posted_price,
+        r.status AS report_status,
+        r.created_at AS report_created_at,
+        ft.name AS fuel_name,
+        ft.code AS fuel_code
+     FROM notifications n
+     LEFT JOIN price_discrepancy_reports r
+       ON r.id = n.related_report_id
+      AND r.station_id = n.recipient_id
+     LEFT JOIN fuel_types ft ON ft.id = r.fuel_type_id
+     WHERE {$whereSql}
+     ORDER BY n.is_read ASC, n.created_at DESC, n.id DESC
+     LIMIT :limit OFFSET :offset"
+);
+foreach ($params as $name => $value) {
+    $notificationStmt->bindValue($name, $value, PDO::PARAM_INT);
+}
+$notificationStmt->bindValue(':limit', $pageSize, PDO::PARAM_INT);
+$notificationStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$notificationStmt->execute();
+$notifications = $notificationStmt->fetchAll();
+
+$unreadCount = stationUnreadCount($pdo, $stationId);
+$allCountStmt = $pdo->prepare(
+    'SELECT COUNT(*)
+     FROM notifications
+     WHERE recipient_type = \'station\'
+       AND recipient_id = :station_id'
+);
+$allCountStmt->execute([':station_id' => $stationId]);
+$allCount = (int) $allCountStmt->fetchColumn();
+$readCount = $allCount - $unreadCount;
+
+$announcementStmt = $pdo->prepare(
+    'SELECT a.id, a.title, a.body AS message, a.published_at AS created_at
+     FROM announcements a
+     WHERE a.target_audience IN (\'stations_only\', \'all\')
+       AND (a.target_station_id IS NULL OR a.target_station_id = :station_id)
+       AND NOT EXISTS (
+           SELECT 1
+           FROM notifications n
+           WHERE n.recipient_type = \'station\'
+             AND n.recipient_id = :notification_station_id
+             AND n.notification_type = \'announcement\'
+             AND n.title = a.title
+             AND n.message = a.body
+       )
+     ORDER BY a.published_at DESC, a.id DESC'
+);
+$announcementStmt->execute([
+    ':station_id' => $stationId,
+    ':notification_station_id' => $stationId,
+]);
+$archivedAnnouncements = $announcementStmt->fetchAll();
+
+$flash = getFlash();
+$notificationMeta = [
+    'announcement' => ['label' => 'BPLO Announcement', 'class' => 'badge-info'],
+    'system' => ['label' => 'Price Update Confirmation', 'class' => 'badge-success'],
+    'weekly_reminder' => ['label' => 'Weekly Reminder', 'class' => 'badge-warning'],
+    'clarification_prompt' => ['label' => 'BPLO Clarification Request', 'class' => 'badge-danger'],
+    'discrepancy_alert' => ['label' => 'Consumer Discrepancy Alert', 'class' => 'badge-danger'],
+];
+$reportStatusLabels = [
+    'pending' => 'Pending',
+    'under_review' => 'Under Review',
+    'clarification_requested' => 'Clarification Requested',
+    'verified' => 'Verified',
+    'resolved' => 'Resolved',
+    'dismissed' => 'Dismissed',
+];
+$filterLabels = [
+    'all' => 'All',
+    'unread' => 'Unread',
+    'read' => 'Previously Received',
+];
+
+renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STATION', $unreadCount);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Station Inbox — <?= e(APP_NAME) ?></title>
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/station.css">
-</head>
-<body>
-  <header class="topbar">
-    <a class="topbar-brand" href="<?= e(BASE_URL) ?>/station/index.php"><?= e($station['station_name']) ?></a>
-    <nav class="topbar-nav">
-      <a href="<?= e(BASE_URL) ?>/station/index.php">Dashboard</a>
-      <a href="<?= e(BASE_URL) ?>/station/login.php?logout=1">Sign Out</a>
-    </nav>
-  </header>
-  <main class="container">
-    <div class="card">
-      <h1 class="card-title">Station Inbox &amp; BPLO Notices (Starter Stub)</h1>
-      <p class="text-muted"><strong>TODO (Dev 2):</strong> List BPLO announcements, weekly reminders, and anonymous discrepancy alerts with mark-as-read &amp; clarification reply.</p>
+
+<div class="page-header">
+  <div class="page-eyebrow"></div>
+  <h1 class="page-title">Notifications &amp; Announcements</h1>
+  <p class="page-subtitle">
+    
+  </p>
+</div>
+
+<?php if ($flash !== null): ?>
+  <div class="alert alert-<?= e($flash['type'] === 'danger' ? 'danger' : ($flash['type'] === 'warning' ? 'warning' : 'success')) ?>">
+    <?= e($flash['message']) ?>
+  </div>
+<?php endif; ?>
+
+<?php if (!empty($errors)): ?>
+  <div class="alert alert-danger">
+    <strong>Unable to update notifications:</strong>
+    <ul style="margin: 6px 0 0; padding-left: 18px;">
+      <?php foreach ($errors as $error): ?>
+        <li><?= e($error) ?></li>
+      <?php endforeach; ?>
+    </ul>
+  </div>
+<?php endif; ?>
+
+<section class="dash-card" aria-labelledby="station-inbox-heading">
+  <div class="dash-card-header inbox-heading">
+    <div>
+      <h2 class="dash-card-title" id="station-inbox-heading">Station Inbox</h2>
+      <span class="text-muted" style="font-size: 0.82rem;">
+        <?= e((string) $unreadCount) ?> unread · <?= e((string) $readCount) ?> previously received
+      </span>
     </div>
-  </main>
-</body>
-</html>
+    <?php if ($unreadCount > 0): ?>
+      <form method="post" action="<?= e(BASE_URL) ?>/station/inbox.php" style="margin: 0;">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="mark_all_read">
+        <button type="submit" class="btn btn-secondary btn-xs">Mark All Read</button>
+      </form>
+    <?php endif; ?>
+  </div>
+
+  <nav class="inbox-filter-tabs" aria-label="Filter inbox">
+    <?php foreach ($filterLabels as $filterKey => $label): ?>
+      <a
+        class="inbox-filter-tab<?= $filter === $filterKey ? ' is-active' : '' ?>"
+        href="<?= e(BASE_URL) ?>/station/inbox.php?filter=<?= e($filterKey) ?>"
+        <?= $filter === $filterKey ? 'aria-current="page"' : '' ?>
+      ><?= e($label) ?><?= $filterKey === 'unread' ? ' (' . e((string) $unreadCount) . ')' : '' ?></a>
+    <?php endforeach; ?>
+  </nav>
+
+  <?php if (empty($notifications)): ?>
+    <div class="empty-state">No <?= e(strtolower($filterLabels[$filter])) ?> notifications found.</div>
+  <?php else: ?>
+    <div class="notif-list">
+      <?php foreach ($notifications as $notification): ?>
+        <?php
+          $type = (string) $notification['notification_type'];
+          $meta = $notificationMeta[$type] ?? ['label' => 'Notice', 'class' => 'badge-neutral'];
+          $isUnread = (int) $notification['is_read'] === 0;
+          $reportStatus = (string) ($notification['report_status'] ?? '');
+        ?>
+        <article class="notif-item<?= $isUnread ? ' is-unread' : '' ?>">
+          <div class="notif-item-header">
+            <span class="badge <?= e($meta['class']) ?>"><?= e($meta['label']) ?></span>
+            <div class="inbox-item-status">
+              <?php if (in_array($type, ['discrepancy_alert', 'clarification_prompt'], true) && $reportStatus !== ''): ?>
+                <span class="badge badge-neutral"><?= e($reportStatusLabels[$reportStatus] ?? ucfirst(str_replace('_', ' ', $reportStatus))) ?></span>
+              <?php endif; ?>
+              <?php if ($isUnread): ?>
+                <span class="badge badge-neutral">Unread</span>
+              <?php else: ?>
+                <span class="badge badge-success">Read</span>
+              <?php endif; ?>
+            </div>
+          </div>
+          <h3 class="notif-item-title"><?= e($notification['title']) ?></h3>
+          <p class="notif-item-body"><?= nl2br(e($notification['message'])) ?></p>
+
+          <?php if (in_array($type, ['discrepancy_alert', 'clarification_prompt'], true) && $notification['related_report_id'] !== null): ?>
+            <dl class="inbox-report-details">
+              <?php if (!empty($notification['reference_code'])): ?>
+                <div><dt>Reference</dt><dd><?= e($notification['reference_code']) ?></dd></div>
+              <?php endif; ?>
+              <?php if (!empty($notification['fuel_name'])): ?>
+                <div><dt>Reported Fuel</dt><dd><?= e($notification['fuel_name']) ?> (<?= e($notification['fuel_code']) ?>)</dd></div>
+              <?php endif; ?>
+              <?php if ($notification['reported_price'] !== null): ?>
+                <div><dt>Reported Price</dt><dd><?= e(formatPeso($notification['reported_price'])) ?>/L</dd></div>
+              <?php endif; ?>
+              <?php if ($notification['posted_price'] !== null): ?>
+                <div><dt>Posted Price</dt><dd><?= e(formatPeso($notification['posted_price'])) ?>/L</dd></div>
+              <?php endif; ?>
+              <?php if (!empty($notification['report_created_at'])): ?>
+                <div><dt>Report Submitted</dt><dd><?= e(date('M j, Y · g:i A', strtotime((string) $notification['report_created_at']))) ?></dd></div>
+              <?php endif; ?>
+              <?php if ($reportStatus !== ''): ?>
+                <div><dt>Report Status</dt><dd><?= e($reportStatusLabels[$reportStatus] ?? ucfirst(str_replace('_', ' ', $reportStatus))) ?></dd></div>
+              <?php endif; ?>
+            </dl>
+            <p class="inbox-privacy-note">Consumer identity and contact information are not shown in this station notification.</p>
+          <?php endif; ?>
+
+          <div class="notif-item-footer">
+            <span>Received <?= e(date('M j, Y · g:i A', strtotime((string) $notification['created_at']))) ?></span>
+            <?php if ($isUnread): ?>
+              <form method="post" action="<?= e(BASE_URL) ?>/station/inbox.php" style="margin: 0;">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="mark_read">
+                <input type="hidden" name="notification_id" value="<?= e((string) $notification['id']) ?>">
+                <button type="submit" class="btn btn-secondary btn-xs">Mark Read</button>
+              </form>
+            <?php endif; ?>
+          </div>
+        </article>
+      <?php endforeach; ?>
+    </div>
+
+    <?php if ($totalPages > 1): ?>
+      <nav class="history-pagination" aria-label="Inbox pages">
+        <span class="text-muted">Page <?= e((string) $currentPage) ?> of <?= e((string) $totalPages) ?></span>
+        <div>
+          <?php if ($currentPage > 1): ?>
+            <a class="btn btn-secondary btn-xs" href="<?= e(BASE_URL) ?>/station/inbox.php?<?= e(http_build_query(['filter' => $filter, 'page' => $currentPage - 1])) ?>">Previous</a>
+          <?php endif; ?>
+          <?php if ($currentPage < $totalPages): ?>
+            <a class="btn btn-secondary btn-xs" href="<?= e(BASE_URL) ?>/station/inbox.php?<?= e(http_build_query(['filter' => $filter, 'page' => $currentPage + 1])) ?>">Next</a>
+          <?php endif; ?>
+        </div>
+      </nav>
+    <?php endif; ?>
+  <?php endif; ?>
+</section>
+
+<?php if ($archivedAnnouncements !== []): ?>
+  <section class="dash-card inbox-announcement-archive" aria-labelledby="announcement-archive-heading">
+    <div class="dash-card-header">
+      <div>
+        <h2 class="dash-card-title" id="announcement-archive-heading">Announcement Archive</h2>
+        <span class="text-muted" style="font-size: 0.82rem;">Published announcements not already delivered as inbox notifications.</span>
+      </div>
+    </div>
+    <div class="notif-list">
+      <?php foreach ($archivedAnnouncements as $announcement): ?>
+        <article class="notif-item">
+          <div class="notif-item-header">
+            <span class="badge badge-info">BPLO Announcement</span>
+            <span class="badge badge-success">Read</span>
+          </div>
+          <h3 class="notif-item-title"><?= e($announcement['title']) ?></h3>
+          <p class="notif-item-body"><?= nl2br(e($announcement['message'])) ?></p>
+          <div class="notif-item-footer">
+            <span>Published <?= e(date('M j, Y · g:i A', strtotime((string) $announcement['created_at']))) ?></span>
+          </div>
+        </article>
+      <?php endforeach; ?>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php renderStationShellEnd(); ?>

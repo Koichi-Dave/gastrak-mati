@@ -189,10 +189,9 @@ renderStationShellStart($station, 'Price History & Audit Trail', 'history', 'INS
 ?>
 
 <div class="page-header">
-  <div class="page-eyebrow">STATION / PRICE HISTORY</div>
+  <div class="page-eyebrow"></div>
   <h1 class="page-title">Price History &amp; Audit Trail</h1>
   <p class="page-subtitle">
-    Review published fuel prices, price changes, effective and submission times, responsible managers, and uploaded board evidence.
   </p>
 </div>
 

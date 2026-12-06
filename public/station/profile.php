@@ -262,10 +262,10 @@ renderStationShellStart($station, 'Station Profile Management', 'profile', 'STAT
 ?>
 
 <div class="page-header">
-  <div class="page-eyebrow">STATION / PROFILE MANAGEMENT</div>
+  <div class="page-eyebrow"></div>
   <h1 class="page-title">Station Profile</h1>
   <p class="page-subtitle">
-    Keep your registered station details accurate. Saved changes are immediately reflected wherever the public portal reads station information.
+  
   </p>
 </div>
 
@@ -291,7 +291,7 @@ renderStationShellStart($station, 'Station Profile Management', 'profile', 'STAT
     <div class="dash-card-header">
       <div>
         <h2 class="dash-card-title" id="station-profile-heading">Station &amp; Manager Information</h2>
-        <span class="text-muted" style="font-size: 0.82rem;">Station information updates the public record; manager name and email update the account.</span>
+        <span class="text-muted" style="font-size: 0.82rem;"></span>
       </div>
     </div>
 
@@ -405,14 +405,6 @@ renderStationShellStart($station, 'Station Profile Management', 'profile', 'STAT
       </a>
     </section>
 
-    <section class="dash-card" aria-labelledby="profile-audit-heading">
-      <div class="dash-card-header">
-        <h2 class="dash-card-title" id="profile-audit-heading">Profile Change Audit</h2>
-      </div>
-      <p class="text-muted" style="font-size: 0.84rem; margin-bottom: 0;">
-        Each saved change is recorded in the station activity log with the changed fields and previous values.
-      </p>
-    </section>
   </aside>
 </div>
 
