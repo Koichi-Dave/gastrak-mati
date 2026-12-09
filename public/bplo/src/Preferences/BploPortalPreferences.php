@@ -57,7 +57,15 @@ final class BploPortalPreferences
 
         if ($value === '') {
             unset($_COOKIE[$name]);
-            setcookie($name, '', time() - 3600, '/', '', $isHttps, true, true);
+            if (!headers_sent()) {
+                setcookie($name, '', [
+                    'expires'  => time() - 3600,
+                    'path'     => '/',
+                    'secure'   => $isHttps,
+                    'httponly' => true,
+                    'samesite' => 'Lax',
+                ]);
+            }
             return;
         }
 

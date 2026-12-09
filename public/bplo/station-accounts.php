@@ -22,30 +22,7 @@ $success = null;
 $tempPassword = null;
 $provisionedEmail = null;
 
-function generateTemporaryPassword(int $length = 10): string
-{
-    $upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    $lower = 'abcdefghijklmnopqrstuvwxyz';
-    $digits = '0123456789';
-    $pool = $upper . $lower . $digits;
-    $password = $upper[random_int(0, strlen($upper) - 1)]
-        . $lower[random_int(0, strlen($lower) - 1)]
-        . $digits[random_int(0, strlen($digits) - 1)];
-    for ($i = 3; $i < $length; $i++) {
-        $password .= $pool[random_int(0, strlen($pool) - 1)];
-    }
-    return str_shuffle($password);
-}
-
-function generateShortCode(int $length = 6): string
-{
-    $pool = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    $code = '';
-    for ($i = 0; $i < $length; $i++) {
-        $code .= $pool[random_int(0, strlen($pool) - 1)];
-    }
-    return $code;
-}
+$provisionAttempted = isPost() && isset($_POST['action_provision']);
 
 // POST: Provision new 1:1 station account (email-only)
 if (isPost() && isset($_POST['action_provision'])) {
@@ -122,12 +99,16 @@ if (isPost() && isset($_POST['action_toggle_status'])) {
                 $pdo->commit();
                 $success = sprintf('Station account status set to %s.', $targetStatus);
             } catch (Throwable) {
-                $pdo->rollBack();
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
                 $errors[] = 'Unable to update account status due to a database error.';
             }
         }
     }
 }
+
+$showModal = $provisionAttempted && (($tempPassword !== null && $provisionedEmail !== null) || $errors !== []);
 
 $stationAccounts = $pdo->query(
     'SELECT sa.id AS account_id, sa.station_id, sa.full_name AS manager_name, sa.email,
@@ -160,78 +141,30 @@ require __DIR__ . '/_layout_top.php';
       <div class="alert alert-success" role="status"><?= e($success) ?></div>
     <?php endif; ?>
 
-    <?php if ($tempPassword !== null && $provisionedEmail !== null): ?>
-      <div class="bplo-card" style="margin-top:20px; border-top:4px solid var(--bplo-navy-800);">
-        <div class="bplo-card-header">
-          <h2 class="bplo-card-title">Station Credentials (Issue Once)</h2>
-        </div>
-        <div class="bplo-table-wrap" style="max-width:520px;">
-          <table class="bplo-table" style="font-size:0.85rem;">
-            <tbody>
-              <tr>
-                <th style="width:34%;">Station Login Email</th>
-                <td><?= e($provisionedEmail) ?></td>
-              </tr>
-              <tr>
-                <th style="width:34%;">Temporary Password</th>
-                <td><strong><?= e($tempPassword) ?></strong></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="bplo-form-actions" style="margin-top:14px;">
-          <button class="btn btn-secondary" type="button" onclick="copyToClipboard(this, '<?= e($tempPassword) ?>');">Copy Password</button>
-          <button class="btn btn-secondary" type="button" onclick="copyToClipboard(this, '<?= e($provisionedEmail) ?>');">Copy Email</button>
-          <p class="text-muted" style="margin:10px 0 0; font-size:0.8rem;">
-            The station manager must change this temporary password during first-login onboarding.
-          </p>
-        </div>
-      </div>
-    <?php endif; ?>
-
-    <div class="bplo-grid-2" style="margin-top:20px;">
-      <div class="bplo-card" style="margin-bottom:0;">
-        <div class="bplo-card-header">
-          <h2 class="bplo-card-title">Generate Temporary Account</h2>
-          <span class="text-muted" style="font-size:0.8rem;">Station profile details are completed by the Station Manager during first-login onboarding.</span>
-        </div>
-        <form method="post" action="" novalidate>
-          <?= csrfField() ?>
-          <input type="hidden" name="action_provision" value="1">
-
-          <div class="form-group">
-            <label class="form-label" for="email">Station Login Email</label>
-            <input class="form-control" type="email" id="email" name="email" required placeholder="manager@station.example.com">
-          </div>
-
-          <div class="bplo-form-actions">
-            <button class="btn btn-primary" type="submit">Generate Temporary Account</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="bplo-card" style="margin-bottom:0;">
-        <div class="bplo-card-header">
+    <div class="bplo-card" style="margin-top:20px;">
+      <div class="bplo-card-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
+        <div style="min-width:0;">
           <h2 class="bplo-card-title">Account Status Control</h2>
-          <span class="text-muted" style="font-size:0.8rem;">BPLO is the sole authority to activate or deactivate station accounts.</span>
         </div>
-        <div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
-          <table class="bplo-table" style="font-size:0.82rem; white-space: nowrap;">
-            <thead>
+        <button class="btn btn-primary" type="button" onclick="openGenerateAccountModal()" style="flex-shrink:0; white-space:nowrap;">+ Generate Temporary Account</button>
+      </div>
+      <div class="bplo-table-wrap">
+        <table class="bplo-table">
+          <thead>
               <tr>
-                <th style="width:22%;">Station</th>
-                <th style="width:16%;">Permit No.</th>
-                <th style="width:16%;">Manager</th>
-                <th style="width:20%;">Email</th>
-                <th style="width:12%;">Onboarding</th>
-                <th style="width:12%;">Account Status</th>
-                <th style="width:14%;">Action</th>
+                <th style="width:16%; white-space: nowrap;">Station</th>
+                <th style="width:12%; white-space: nowrap;">Permit No.</th>
+                <th style="width:16%; white-space: nowrap;">Manager</th>
+                <th style="width:22%; white-space: nowrap;">Email</th>
+                <th style="width:10%; white-space: nowrap;">Onboarding</th>
+                <th style="width:12%; white-space: nowrap;">Account Status</th>
+                <th style="width:12%; white-space: nowrap;">Action</th>
               </tr>
             </thead>
             <tbody>
               <?php foreach ($stationAccounts as $sa): ?>
                 <tr>
-                  <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis;">
+                  <td>
                     <?= e($sa['station_name']) ?><?= $sa['brand'] !== '' ? ' <span class="text-muted" style="font-size:0.72rem;">· ' . e($sa['brand']) . '</span>' : '' ?>
                   </td>
                   <td><?= e($sa['permit_number']) ?></td>
@@ -253,7 +186,7 @@ require __DIR__ . '/_layout_top.php';
                       <input type="hidden" name="action_toggle_status" value="1">
                       <input type="hidden" name="station_id" value="<?= (int) $sa['station_id'] ?>">
                       <input type="hidden" name="target_status" value="<?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?>">
-                      <button class="btn btn-<?= (int) $sa['account_active'] === 1 ? 'secondary' : 'primary' ?>" type="submit" onclick="return confirm('Set account status to <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?> for this station?')">
+                      <button class="btn btn-<?= (int) $sa['account_active'] === 1 ? 'secondary' : 'primary' ?>" type="submit" onclick="return confirm('Set account status to <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?> for this station?')" style="white-space: nowrap;">
                         Set <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?>
                       </button>
                     </form>
@@ -264,9 +197,133 @@ require __DIR__ . '/_layout_top.php';
           </table>
         </div>
       </div>
+  </div>
+
+  <div class="bplo-modal" id="generateAccountModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Generate Temporary Account">
+    <div class="bplo-modal-backdrop" onclick="closeGenerateAccountModal()"></div>
+    <div class="bplo-modal-panel">
+      <div class="bplo-modal-header">
+        <h3 class="bplo-modal-title">Generate Temporary Account</h3>
+        <button class="bplo-modal-close" onclick="closeGenerateAccountModal()" aria-label="Close">×</button>
+      </div>
+      <div class="bplo-modal-body">
+        <p class="text-muted" style="font-size:0.85rem; margin-bottom:16px;">Station profile details are completed by the Station Manager during first-login onboarding.</p>
+
+        <?php if ($errors !== []): ?>
+          <div class="alert alert-danger" id="generateAccountError" role="alert">
+            <ul style="margin:0; padding-left:18px;">
+              <?php foreach ($errors as $err): ?>
+                <li><?= e($err) ?></li>
+              <?php endforeach; ?>
+            </ul>
+          </div>
+          <div class="bplo-form-actions" id="generateAccountErrorActions" style="margin-top:14px;">
+            <button type="button" class="btn btn-secondary" onclick="resetGenerateAccountForm()">Try Another Email</button>
+            <button type="button" class="btn btn-secondary" onclick="closeGenerateAccountModal()">Close</button>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($tempPassword !== null && $provisionedEmail !== null): ?>
+          <div class="bplo-table-wrap" style="max-width:none;">
+            <table class="bplo-table" style="font-size:0.85rem;">
+              <tbody>
+                <tr>
+                  <th style="width:34%; white-space:nowrap;">Station Login Email</th>
+                  <td><?= e($provisionedEmail) ?></td>
+                </tr>
+                <tr>
+                  <th style="width:34%; white-space:nowrap;">Temporary Password</th>
+                  <td><strong><?= e($tempPassword) ?></strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="bplo-form-actions" style="margin-top:14px;">
+            <button class="btn btn-secondary" type="button" onclick="copyToClipboard(this, '<?= e($tempPassword) ?>');">Copy Password</button>
+            <button class="btn btn-secondary" type="button" onclick="copyToClipboard(this, '<?= e($provisionedEmail) ?>');">Copy Email</button>
+            <button class="btn btn-primary" type="button" onclick="closeGenerateAccountModal()">Done</button>
+            <p class="text-muted" style="margin:10px 0 0; font-size:0.8rem;">This temporary password is shown only once. The station manager must change it during first-login onboarding.</p>
+          </div>
+        <?php endif; ?>
+
+        <?php if ($errors === [] && $tempPassword === null): ?>
+          <form id="generateAccountForm" method="post" action="" novalidate>
+            <?= csrfField() ?>
+            <input type="hidden" name="action_provision" value="1">
+            <div class="form-group">
+              <label class="form-label" for="modalEmail">Station Login Email</label>
+              <input class="form-control" type="email" id="modalEmail" name="email" required placeholder="manager@station.example.com">
+            </div>
+            <div class="bplo-form-actions" style="margin-top:14px;">
+              <button type="button" class="btn btn-secondary" onclick="closeGenerateAccountModal()">Cancel</button>
+              <button class="btn btn-primary" type="submit">Generate Temporary Account</button>
+            </div>
+          </form>
+        <?php endif; ?>
+
+        <?php if ($errors !== [] || $tempPassword !== null): ?>
+          <form id="generateAccountForm" method="post" action="" novalidate style="display:none;">
+            <?= csrfField() ?>
+            <input type="hidden" name="action_provision" value="1">
+            <div class="form-group">
+              <label class="form-label" for="modalEmail">Station Login Email</label>
+              <input class="form-control" type="email" id="modalEmail" name="email" required placeholder="manager@station.example.com">
+            </div>
+            <div class="bplo-form-actions" style="margin-top:14px;">
+              <button type="button" class="btn btn-secondary" onclick="closeGenerateAccountModal()">Cancel</button>
+              <button class="btn btn-primary" type="submit">Generate Temporary Account</button>
+            </div>
+          </form>
+        <?php endif; ?>
+      </div>
     </div>
   </div>
+
   <script>
+    function openGenerateAccountModal() {
+      var modal = document.getElementById('generateAccountModal');
+      if (modal) {
+        modal.setAttribute('aria-hidden', 'false');
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+      }
+    }
+
+    function closeGenerateAccountModal() {
+      resetGenerateAccountForm();
+      var modal = document.getElementById('generateAccountModal');
+      if (modal) {
+        modal.setAttribute('aria-hidden', 'true');
+        modal.style.display = 'none';
+        document.body.style.overflow = '';
+      }
+    }
+
+    function resetGenerateAccountForm() {
+      var form = document.getElementById('generateAccountForm');
+      var errorDiv = document.getElementById('generateAccountError');
+      var errorActions = document.getElementById('generateAccountErrorActions');
+      var emailInput = document.getElementById('modalEmail');
+
+      if (form) { form.style.display = 'block'; form.reset(); }
+      if (errorDiv) { errorDiv.style.display = 'none'; }
+      if (errorActions) { errorActions.style.display = 'none'; }
+      if (emailInput) { emailInput.focus(); }
+    }
+
+    (function () {
+      var modal = document.getElementById('generateAccountModal');
+      if (modal && <?= $showModal ? 'true' : 'false' ?>) {
+        openGenerateAccountModal();
+      }
+    })();
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        closeGenerateAccountModal();
+      }
+    });
+
     function copyToClipboard(btn, text) {
       navigator.clipboard.writeText(text).then(function () {
         var original = btn.textContent;

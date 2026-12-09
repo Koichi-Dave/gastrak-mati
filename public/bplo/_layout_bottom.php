@@ -18,12 +18,37 @@ declare(strict_types=1);
     (function () {
       var toggle = document.getElementById('bploSidebarToggle');
       var sidebar = document.getElementById('bploSidebar');
-      if (toggle && sidebar) {
-        toggle.addEventListener('click', function () {
-          var isOpen = sidebar.classList.toggle('is-open');
-          toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        });
+      if (!toggle || !sidebar) { return; }
+
+      // Backdrop behind the open sidebar (mobile only; styled in bplo.css)
+      var backdrop = document.createElement('div');
+      backdrop.className = 'bplo-sidebar-backdrop';
+      document.body.appendChild(backdrop);
+
+      function setOpen(open) {
+        sidebar.classList.toggle('is-open', open);
+        backdrop.classList.toggle('is-visible', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       }
+
+      toggle.addEventListener('click', function () {
+        setOpen(!sidebar.classList.contains('is-open'));
+      });
+
+      backdrop.addEventListener('click', function () { setOpen(false); });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
+          setOpen(false);
+          toggle.focus();
+        }
+      });
+
+      window.addEventListener('resize', function () {
+        if (window.innerWidth > 900 && sidebar.classList.contains('is-open')) {
+          setOpen(false);
+        }
+      });
     })();
   </script>
   <?php if (!empty($extraScripts)): ?>

@@ -19,26 +19,25 @@ $activeNav = 'prices-current';
 $outdatedDays = (int) (defined('OUTDATED_DAYS_DEFAULT') ? OUTDATED_DAYS_DEFAULT : 7);
 $cutoffDate = (new DateTimeImmutable())->modify('-' . $outdatedDays . ' days')->format('Y-m-d H:i:s');
 
+if (isset($_GET['clear'])) {
+    BploPortalPreferences::setTableFilter('prices-current', []);
+    redirect(BASE_URL . '/bplo/prices-current.php');
+}
+
 // Filters: explicit ?-parameters win; otherwise restore from the admin's
 // saved cookie preference (PHP Cookie Management: setcookie() / $_COOKIE).
-$cookieRestored = false;
 $cookieFilters = BploPortalPreferences::getTableFilter('prices-current');
+$hasExplicitFilter = isset($_GET['fuel_type']) || isset($_GET['price_status']) || isset($_GET['search']);
 
-if ($_GET['fuel_type'] ?? null === null) {
+if (!$hasExplicitFilter && $cookieFilters !== []) {
     $fuelFilter = $cookieFilters['fuel_type'] ?? 'all';
-    $cookieRestored = true;
+    $priceStatusFilter = $cookieFilters['price_status'] ?? 'all';
+    $searchFilter = $cookieFilters['search'] ?? '';
 } else {
     $fuelFilter = (string) ($_GET['fuel_type'] ?? 'all');
-}
-if ($_GET['price_status'] ?? null === null) {
-    $priceStatusFilter = $cookieFilters['price_status'] ?? 'all';
-    if (!isset($_GET['fuel_type'])) {
-        $cookieRestored = true;
-    }
-} else {
     $priceStatusFilter = (string) ($_GET['price_status'] ?? 'all');
+    $searchFilter = trim((string) ($_GET['search'] ?? ''));
 }
-$searchFilter = trim((string) ($_GET['search'] ?? ''));
 
 // Build conditions with UNIQUE named placeholders (PDO::ATTR_EMULATE_PREPARES = false)
 $conditions = ['gs.is_active = 1 AND gs.onboarding_completed = 1', 'sft.is_offered = 1', 'ft.is_active = 1', 'fp.is_current = 1'];
@@ -135,11 +134,6 @@ require __DIR__ . '/_layout_top.php';
           Latest Submitted Price per station &amp; fuel type — never BPLO-verified pump prices.
           Outdated threshold: &plusmn;<?= e($outdatedDays) ?> days.
         </span>
-        <?php if ($cookieRestored): ?>
-          <span class="bplo-badge badge-submitted" style="font-size:0.7rem; margin-left:8px;">
-            Filter restored from your saved preference (cookie)
-          </span>
-        <?php endif; ?>
       </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px; flex-wrap:wrap;">
@@ -166,7 +160,7 @@ require __DIR__ . '/_layout_top.php';
       </div>
       <button class="btn btn-primary" type="submit">Filter</button>
       <?php if ($fuelFilter !== 'all' || $priceStatusFilter !== 'all' || $searchFilter !== ''): ?>
-        <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/prices-current.php">Clear</a>
+        <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/prices-current.php?clear=1">Clear</a>
       <?php endif; ?>
     </form>
 
@@ -182,7 +176,7 @@ require __DIR__ . '/_layout_top.php';
               $updatedCount = (int) $sum['updated'];
               $outdatedCount = (int) $sum['outdated'];
             ?>
-            <div class="bplo-card" style="margin-bottom:0; padding:16px; min-width:260px;">
+            <div class="bplo-card" style="margin-bottom:0; padding:16px; min-width:0;">
               <h3 class="bplo-card-title" style="font-size:0.95rem; margin-top:0;"><?= e($sum['name']) ?> <span class="text-muted" style="font-size:0.75rem; font-weight:400;">(<?= e($sum['code']) ?>)</span></h3>
               <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
                 <div style="flex:1; min-width:120px;">
@@ -217,15 +211,15 @@ require __DIR__ . '/_layout_top.php';
         <table class="bplo-table table-compact">
           <thead>
             <tr>
-              <th style="width:20%;">Station Name</th>
-              <th style="width:22%;">Address / Barangay</th>
-              <th style="width:14%;">Fuel Type</th>
-              <th style="width:14%;">Latest Submitted Price</th>
-              <th style="width:12%;">Change vs. Prior</th>
-              <th style="width:16%;">Updated By (Manager)</th>
-              <th style="width:16%;">Last Updated / Effective</th>
-              <th style="width:10%;">Price Status</th>
-              <th style="width:16%;">Actions</th>
+              <th style="width:14%; white-space: nowrap;">Station Name</th>
+              <th style="width:18%; white-space: nowrap;">Address / Barangay</th>
+              <th style="width:9%; white-space: nowrap;">Fuel Type</th>
+              <th style="width:12%; white-space: nowrap;">Latest Submitted Price</th>
+              <th style="width:10%; white-space: nowrap;">Change vs. Prior</th>
+              <th style="width:13%; white-space: nowrap;">Updated By (Manager)</th>
+              <th style="width:12%; white-space: nowrap;">Last Updated / Effective</th>
+              <th style="width:8%; white-space: nowrap;">Price Status</th>
+              <th style="width:6%; white-space: nowrap;">Actions</th>
             </tr>
           </thead>
           <tbody>

@@ -135,19 +135,30 @@ require __DIR__ . '/_layout_top.php';
     <?php if ($history === []): ?>
       <div class="bplo-empty-state">No price submission history matches the selected filters.</div>
     <?php else: ?>
-      <div class="bplo-table-wrap">
-        <table class="bplo-table table-compact">
+       <div class="bplo-table-wrap">
+        <table class="bplo-table table-compact" style="table-layout: auto; width: 100%;">
+          <colgroup>
+            <col style="width: 11%;">
+            <col style="width: 10%;">
+            <col style="width: 17%;">
+            <col style="width: 12%;">
+            <col style="width: 9%;">
+            <col style="width: 10%;">
+            <col style="width: 9%;">
+            <col style="width: 12%;">
+            <col style="width: 10%;">
+          </colgroup>
           <thead>
             <tr>
-              <th style="width:17%;">Submitted At</th>
-              <th style="width:12%;">Effective Date</th>
-              <th style="width:18%;">Station</th>
-              <th style="width:14%;">Fuel Type</th>
-              <th style="width:12%;">Previous Price</th>
-              <th style="width:12%;">Submitted Price</th>
-              <th style="width:12%;">Change</th>
-              <th style="width:14%;">Submitted By</th>
-              <th style="width:13%;">Board Photo</th>
+              <th style="white-space: nowrap;">Submitted At</th>
+              <th style="white-space: nowrap;">Effective Date</th>
+              <th style="white-space: nowrap;">Station</th>
+              <th style="white-space: nowrap;">Fuel Type</th>
+              <th style="white-space: nowrap;">Previous Price</th>
+              <th style="white-space: nowrap;">Submitted Price</th>
+              <th style="white-space: nowrap;">Change</th>
+              <th style="white-space: nowrap;">Submitted By</th>
+              <th style="white-space: nowrap;">Board Photo</th>
             </tr>
           </thead>
           <tbody>
@@ -158,7 +169,7 @@ require __DIR__ . '/_layout_top.php';
               <tr>
                 <td><?= e(date('M j, Y', strtotime($row['submitted_at']))) ?><br><span style="font-size:0.72rem; color:var(--bplo-muted);"><?= e(date('g:i A', strtotime($row['submitted_at']))) ?></span></td>
                 <td><?= e(date('M j, Y', strtotime($row['effective_at']))) ?></td>
-                <td><strong><?= e($row['station_name']) ?></strong></td>
+                <td style="word-break: normal; overflow-wrap: break-word;"><strong><?= e($row['station_name']) ?></strong></td>
                 <td>
                   <strong><?= e($row['fuel_name']) ?></strong>
                   <span class="text-muted" style="font-size:0.72rem;">(<?= e($row['fuel_code']) ?>)</span>
@@ -174,7 +185,7 @@ require __DIR__ . '/_layout_top.php';
                     —
                   <?php endif; ?>
                 </td>
-                <td><?= e($row['manager_name'] ?? '—') ?></td>
+                <td style="word-break: normal; overflow-wrap: break-word;"><?= e($row['manager_name'] ?? '—') ?></td>
                 <td>
                   <?php if ($row['notes'] !== null && preg_match('/\.(jpg|jpeg|png|webp)$/i', $row['notes'])): ?>
                     <button class="btn btn-secondary" type="button" style="font-size:0.72rem; padding:2px 6px;" onclick="showPhoto('<?= e($row['notes']) ?>', '<?= e($row['station_name']) ?> - <?= e($row['fuel_name']) ?>')">View</button>

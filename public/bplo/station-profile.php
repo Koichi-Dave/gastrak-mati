@@ -39,8 +39,8 @@ if ($station === false) {
 }
 
 $account = $pdo->prepare(
-    'SELECT sa.id, sa.full_name AS manager_name, sa.email, sa.is_active AS account_active,
-            sa.created_at, sa.last_login_at
+    'SELECT sa.id, sa.full_name AS manager_name, sa.email, sa.must_change_password,
+            sa.is_active AS account_active, sa.created_at, sa.last_login_at
      FROM station_accounts sa
      WHERE sa.station_id = :id
      LIMIT 1'
@@ -263,7 +263,10 @@ require __DIR__ . '/_layout_top.php';
               </span>
             </p>
             <p><strong>Must Change Password:</strong>
-              <span class="bplo-badge badge-inactive">Not tracked in schema</span>
+              <?php $mustChangePw = !empty($account['must_change_password']); ?>
+              <span class="bplo-badge <?= $mustChangePw ? 'badge-under-review' : 'badge-active' ?>">
+                <?= $mustChangePw ? 'Yes (Pending Reset)' : 'No' ?>
+              </span>
             </p>
           </div>
           <div class="bplo-card" style="margin-bottom:0; padding:16px;">

@@ -166,6 +166,7 @@ if ($numHistoryDays < 14 || $numReportingStations < 3) {
         header('Pragma: no-cache');
 
         $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, array_map('csvSafe', $headers));
         foreach ($rows as $row) {
             fputcsv($out, array_map('csvSafe', $row));
@@ -208,8 +209,9 @@ require __DIR__ . '/_layout_top.php';
           <option value="moving_average" <?= $method === 'moving_average' ? 'selected' : '' ?>>Moving Average (<?= e($movingAvgWindow) ?>-day)</option>
         </select>
       </div>
+      <button class="btn btn-primary" type="submit">Apply</button>
       <?php if ($forecast !== null): ?>
-        <a class="btn btn-primary" href="<?= e(BASE_URL . '/bplo/forecasting.php?fuel_type=' . $fuelFilter . '&horizon=' . $horizon . '&method=' . $method . '&export=csv') ?>">Export CSV</a>
+        <a class="btn btn-secondary" href="<?= e(BASE_URL . '/bplo/forecasting.php?fuel_type=' . $fuelFilter . '&horizon=' . $horizon . '&method=' . $method . '&export=csv') ?>">Export CSV</a>
       <?php endif; ?>
       <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/forecasting.php">Reset</a>
     </form>
@@ -223,7 +225,7 @@ require __DIR__ . '/_layout_top.php';
         </p>
       </div>
     <?php elseif ($forecast !== null): ?>
-      <div class="bplo-card" style="margin-bottom:20px; border-top:4px solid var(--bplo-navy-800);">
+      <div class="bplo-card" style="margin-bottom:20px;">
         <div class="bplo-card-header">
           <h2 class="bplo-card-title">Forecast Output — <?= e($method === 'linear_trend' ? 'Linear Trend' : 'Moving Average') ?></h2>
           <span class="text-muted" style="font-size:0.8rem;">Statistical estimates — Not BPLO-Verified / Not Guaranteed.</span>

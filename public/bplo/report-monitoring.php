@@ -16,25 +16,24 @@ $bploUser = requireBplo();
 $pdo = getDB();
 
 $pageTitle = 'Report Monitoring';
-$activeNav = 'report-monitor';
+$activeNav = 'report-monitoring';
 
 // ---------- Spec status mapping (schema ENUM values: pending, under_review, clarification_requested, verified, resolved, dismissed) ----------
 $specStatuses = [
-    'Submitted'      => 'pending',
-    'Under Review'   => 'under_review',
+    'Submitted'         => 'pending',
+    'Under Review'      => 'under_review',
     'Contacted Station' => 'clarification_requested',
-    'Resolved'       => 'resolved',
-    'Referred to DOE' => 'verified',
-    'Closed'         => 'dismissed',
-    'Dismissed'      => 'dismissed',
+    'Resolved'          => 'resolved',
+    'Referred to DOE'   => 'verified',
+    'Closed'            => 'dismissed',
 ];
 $schemaToSpec = [
-    'pending'             => 'Submitted',
-    'under_review'        => 'Under Review',
+    'pending'                 => 'Submitted',
+    'under_review'            => 'Under Review',
     'clarification_requested' => 'Contacted Station',
-    'resolved'            => 'Resolved',
-    'verified'            => 'Referred to DOE',
-    'dismissed'           => 'Dismissed',
+    'resolved'                => 'Resolved',
+    'verified'                => 'Referred to DOE',
+    'dismissed'               => 'Closed',
 ];
 
 function rmSchemaToSpec(string $schemaStatus): string
@@ -110,9 +109,6 @@ require __DIR__ . '/_layout_top.php';
   <div class="bplo-card">
     <div class="bplo-card-header">
       <h2 class="bplo-card-title">Report Monitoring</h2>
-      <span class="text-muted" style="font-size:0.8rem;">
-        Discrepancy reports originate from the Public Motorist Portal. BPLO receives and case-manages each submission via Discrepancy Reports.
-      </span>
     </div>
 
     <!-- KPI Cards -->
@@ -150,12 +146,7 @@ require __DIR__ . '/_layout_top.php';
       <div class="bplo-kpi-card<?= $statusCounts['Closed'] > 0 ? ' is-danger' : '' ?>">
         <div class="bplo-kpi-label">Closed</div>
         <div class="bplo-kpi-value"><?= e((string) $statusCounts['Closed']) ?></div>
-        <div class="bplo-kpi-sub">Case closed without action</div>
-      </div>
-      <div class="bplo-kpi-card<?= $statusCounts['Dismissed'] > 0 ? ' is-danger' : '' ?>">
-        <div class="bplo-kpi-label">Dismissed</div>
-        <div class="bplo-kpi-value"><?= e((string) $statusCounts['Dismissed']) ?></div>
-        <div class="bplo-kpi-sub">Case dismissed</div>
+        <div class="bplo-kpi-sub">Case closed / dismissed</div>
       </div>
     </div>
 

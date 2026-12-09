@@ -47,8 +47,10 @@ switch ($period) {
         $endDate = (new DateTimeImmutable())->setTime(23, 59, 59);
         break;
     case 'custom':
-        $startDate = $dateFrom !== '' ? new DateTimeImmutable($dateFrom . ' 00:00:00') : $now->modify('-29 days')->setTime(0, 0, 0);
-        $endDate = $dateTo !== '' ? new DateTimeImmutable($dateTo . ' 23:59:59') : (new DateTimeImmutable())->setTime(23, 59, 59);
+        $parsedFrom = $dateFrom !== '' ? DateTimeImmutable::createFromFormat('Y-m-d', $dateFrom) : false;
+        $parsedTo = $dateTo !== '' ? DateTimeImmutable::createFromFormat('Y-m-d', $dateTo) : false;
+        $startDate = $parsedFrom instanceof DateTimeImmutable ? $parsedFrom->setTime(0, 0, 0) : $now->modify('-29 days')->setTime(0, 0, 0);
+        $endDate = $parsedTo instanceof DateTimeImmutable ? $parsedTo->setTime(23, 59, 59) : (new DateTimeImmutable())->setTime(23, 59, 59);
         break;
     default: // '30'
         $startDate = $now->modify('-29 days')->setTime(0, 0, 0);
@@ -303,7 +305,7 @@ require __DIR__ . '/_layout_top.php';
                   $avg = round(array_sum($prices) / count($prices), 2);
                   $spread = round(max($prices) - min($prices), 2);
                   $latest = $stat['latest'] !== null ? $stat['latest'] : $avg;
-                  $volatility = $avg !== 0 ? round(($spread / $avg) * 100, 1) : 0;
+                  $volatility = $avg > 0.0 ? round(($spread / $avg) * 100, 1) : 0;
                   $stability = $volatility <= 2 ? 'Stable' : ($volatility <= 8 ? 'Moderate' : 'Volatile');
                   $stabilityClass = $volatility <= 2 ? 'badge-active' : ($volatility <= 8 ? 'badge-under-review' : 'badge-outdated');
                 ?>

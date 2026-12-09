@@ -326,7 +326,7 @@ try {
             } elseif (in_array('full_name', $accountCols, true)) {
                 $saManagerExpr = 'sa.full_name AS manager_name';
             }
-            $saJoinSql = "LEFT JOIN station_accounts sa ON al.actor_type = 'station' AND sa.id = al.actor_id";
+            $saJoinSql = "LEFT JOIN station_accounts sa ON al.actor_type IN ('station', 'station_account') AND sa.id = al.actor_id";
 
             if ($hasStations && in_array('station_id', $accountCols, true)) {
                 $gsJoinSql = 'LEFT JOIN gasoline_stations gs ON gs.id = sa.station_id';
@@ -338,7 +338,7 @@ try {
             if (in_array('full_name', $bploCols, true)) {
                 $buSelectExpr = 'bu.full_name AS bplo_name';
             }
-            $buJoinSql = "LEFT JOIN bplo_users bu ON al.actor_type = 'bplo' AND bu.id = al.actor_id";
+            $buJoinSql = "LEFT JOIN bplo_users bu ON al.actor_type IN ('bplo', 'bplo_user') AND bu.id = al.actor_id";
         }
 
         $stationNameExpr = ($gsJoinSql !== '') ? 'gs.station_name AS station_name' : 'NULL AS station_name';
@@ -600,11 +600,30 @@ HTML;
 require __DIR__ . '/_layout_top.php';
 ?>
 
-<!-- Period Filter Bar -->
-<section class="bplo-toolbar" aria-label="Dashboard Period Filter">
-  <div class="bplo-toolbar-meta">
-    <span class="bplo-toolbar-title">Monitoring Window: <?= e($periodConfig['description']) ?></span>
-    <span class="bplo-toolbar-sub">City Government of Mati — Fuel Price Compliance &amp; Discrepancy Overview</span>
+<!-- Monitoring Notice Banner -->
+<?php if ($notYetUpdatedCount > 0 || $pendingReportsCount > 0): ?>
+  <div class="bplo-notice-banner" role="status">
+    <span>
+      <strong>Compliance Reminder</strong> &middot;
+      <?= e((string) $notYetUpdatedCount) ?> station(s) have not submitted a price update in this <?= e(strtolower($periodConfig['label'])) ?> window,
+      and <?= e((string) $pendingReportsCount) ?> discrepancy report(s) are awaiting action.
+    </span>
+    <a class="bplo-card-link" href="<?= e(BASE_URL) ?>/bplo/discrepancies.php">Review Queue &rarr;</a>
+  </div>
+<?php else: ?>
+  <div class="bplo-notice-banner is-ok" role="status">
+    <span>
+      <strong>All Stations Current</strong> &middot;
+      All <?= e((string) $registeredStationsCount) ?> registered stations have submitted prices for <?= e($periodConfig['description']) ?> with zero pending discrepancy reports.
+    </span>
+  </div>
+<?php endif; ?>
+
+<!-- Primary Actions & Period Filter -->
+<section class="bplo-action-toolbar" aria-label="Dashboard Actions and Period Filter">
+  <div class="bplo-action-row">
+    <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/bplo/prices-current.php">Review Current Prices</a>
+    <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/discrepancies.php">View Discrepancy Queue</a>
   </div>
 
   <div class="bplo-period-pills" role="group" aria-label="Timeframe filter">
@@ -618,101 +637,104 @@ require __DIR__ . '/_layout_top.php';
   </div>
 </section>
 
-<!-- Top 4 KPI Cards -->
-<section class="bplo-kpi-grid" aria-label="Key Performance Indicators">
-  <div class="bplo-kpi-card">
-    <div class="bplo-kpi-label">Registered Stations</div>
-    <div class="bplo-kpi-value"><?= e((string) $registeredStationsCount) ?></div>
-    <div class="bplo-kpi-sub">Active &amp; onboarded Mati City stations</div>
-  </div>
-
-  <div class="bplo-kpi-card is-success">
-    <div class="bplo-kpi-label">Fuel Price Submissions</div>
-    <div class="bplo-kpi-value"><?= e((string) $priceSubmissionsCount) ?></div>
-    <div class="bplo-kpi-sub">Submitted in <?= e(strtolower($periodConfig['label'])) ?> window</div>
-  </div>
-
-  <div class="bplo-kpi-card<?= $notYetUpdatedCount > 0 ? ' is-warning' : '' ?>">
-    <div class="bplo-kpi-label">Stations Not Yet Updated</div>
-    <div class="bplo-kpi-value"><?= e((string) $notYetUpdatedCount) ?></div>
-    <div class="bplo-kpi-sub">Lacking price update this <?= e(strtolower($periodConfig['label'])) ?></div>
-  </div>
-
-  <div class="bplo-kpi-card<?= $pendingReportsCount > 0 ? ' is-danger' : '' ?>">
-    <div class="bplo-kpi-label">Pending Discrepancy Reports</div>
-    <div class="bplo-kpi-value"><?= e((string) $pendingReportsCount) ?></div>
-    <div class="bplo-kpi-sub">Open &amp; active investigation queue</div>
-  </div>
-</section>
-
-<!-- Average Fuel Prices & Price Trends Chart -->
-<section class="bplo-grid-2">
-  <div class="bplo-card">
-    <div class="bplo-card-header">
-      <h2 class="bplo-card-title">City-Wide Average Fuel Prices</h2>
-      <a class="bplo-header-link" href="<?= e(BASE_URL) ?>/bplo/prices-current.php">View All Prices</a>
+<!-- Monitoring Overview Card (mirrors Station Overview) -->
+<section class="bplo-card" aria-label="Regulatory Monitoring Overview">
+  <div class="bplo-card-header">
+    <div class="bplo-overview-title-row">
+      <h2 class="bplo-card-title">Monitoring Overview</h2>
+      <span class="bplo-badge badge-active">Stations: <?= e((string) $registeredStationsCount) ?> Active</span>
+      <span class="bplo-badge <?= $notYetUpdatedCount > 0 ? 'badge-under-review' : 'badge-active' ?>">
+        Not Updated: <?= e((string) $notYetUpdatedCount) ?>
+      </span>
+      <span class="bplo-badge <?= $pendingReportsCount > 0 ? 'badge-outdated' : 'badge-active' ?>">
+        Pending Reports: <?= e((string) $pendingReportsCount) ?>
+      </span>
     </div>
+    <a class="bplo-card-link" href="<?= e(BASE_URL) ?>/bplo/stations.php">Station Records &rarr;</a>
+  </div>
 
-    <?php if ($averageFuelPrices === []): ?>
-      <div class="bplo-empty-state">No active fuel types or current prices found.</div>
-    <?php else: ?>
-      <div class="bplo-table-wrap">
-        <table class="bplo-table">
-          <thead>
-            <tr>
-              <th>Fuel Type</th>
-              <th>Avg Price</th>
-              <th>Range (Min – Max)</th>
-              <th>Reporting Stations</th>
-            </tr>
-          </thead>
-          <tbody>
-            <?php foreach ($averageFuelPrices as $fuel): ?>
-              <tr>
-                <td>
-                  <strong><?= e($fuel['name']) ?></strong>
-                  <div class="text-muted" style="font-size:0.78rem;"><?= e($fuel['code']) ?></div>
-                </td>
-                <td><strong><?= e(formatPeso($fuel['avg_price'])) ?></strong></td>
-                <td>
-                  <?php if ($fuel['min_price'] !== null && $fuel['max_price'] !== null): ?>
-                    <?= e(formatPeso($fuel['min_price'])) ?> – <?= e(formatPeso($fuel['max_price'])) ?>
-                  <?php else: ?>
-                    —
-                  <?php endif; ?>
-                </td>
-                <td>
-                  <span class="bplo-badge <?= (int) $fuel['station_count'] > 0 ? 'badge-updated' : 'badge-inactive' ?>">
-                    <?= e((string) ((int) $fuel['station_count'])) ?> station(s)
-                  </span>
-                </td>
-              </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
+  <div class="bplo-overview-grid">
+    <div class="bplo-overview-meta">
+      <div><strong>City Government of Mati</strong> &middot; Business Permits &amp; Licensing Office</div>
+      <div>Active Window: <strong><?= e($periodConfig['description']) ?></strong></div>
+      <div>
+        Price Submissions: <strong><?= e((string) $priceSubmissionsCount) ?></strong> submission(s) recorded
+        &middot; <?= e((string) $registeredStationsCount) ?> onboarded station(s)
       </div>
-    <?php endif; ?>
-  </div>
-
-  <div class="bplo-card">
-    <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Fuel Price Trends (Last <?= e((string) $periodConfig['trend_days']) ?> Days)</h2>
-      <a class="bplo-header-link" href="<?= e(BASE_URL) ?>/bplo/analytics.php">Full Analytics</a>
+      <div>
+        Discrepancy Queue: <strong><?= e((string) $pendingReportsCount) ?></strong> open report(s)
+        &middot; Outdated Stations: <strong><?= e((string) $notYetUpdatedCount) ?></strong>
+      </div>
     </div>
 
-    <div class="bplo-chart-box">
-      <canvas id="bploPriceTrendChart" aria-label="Fuel price trends line chart"></canvas>
+    <div class="bplo-overview-stat-box">
+      <div class="bplo-overview-stat-label">Active Monitoring Window</div>
+      <div class="bplo-overview-stat-value"><?= e((string) $priceSubmissionsCount) ?> Price Submission(s)</div>
+      <div class="bplo-overview-stat-sub"><?= e($periodConfig['description']) ?></div>
+      <?php if ($notYetUpdatedCount === 0): ?>
+        <span class="bplo-badge badge-active">Up to Date</span>
+      <?php else: ?>
+        <span class="bplo-badge badge-under-review"><?= e((string) $notYetUpdatedCount) ?> Station(s) Pending</span>
+      <?php endif; ?>
     </div>
-    <div id="bploChartFallbackNote" class="bplo-chart-note" style="display:none;"></div>
   </div>
 </section>
 
-<!-- Recent Activities & Next-Week Forecast Summary -->
+<!-- City-Wide Current Average Fuel Prices (mirrors Current Fuel Prices card grid) -->
+<section aria-label="City-Wide Average Fuel Prices" style="margin-bottom: 20px;">
+  <div class="bplo-section-header">
+    <h2 class="bplo-section-title">City-Wide Average Fuel Prices</h2>
+    <a class="bplo-card-link" href="<?= e(BASE_URL) ?>/bplo/prices-current.php">View All Prices &rarr;</a>
+  </div>
+
+  <?php if ($averageFuelPrices === []): ?>
+    <div class="bplo-card">
+      <div class="bplo-empty-state">No active fuel types or current prices found.</div>
+    </div>
+  <?php else: ?>
+    <div class="bplo-fuel-grid">
+      <?php foreach ($averageFuelPrices as $fuel): ?>
+        <?php $reportingCount = (int) $fuel['station_count']; ?>
+        <div class="bplo-fuel-card">
+          <div class="bplo-fuel-card-top">
+            <span class="bplo-fuel-name"><?= e($fuel['name']) ?></span>
+            <span class="bplo-fuel-code"><?= e($fuel['code']) ?></span>
+          </div>
+
+          <div class="bplo-fuel-price">
+            <?php if ($fuel['avg_price'] !== null): ?>
+              <?= e(formatPeso($fuel['avg_price'])) ?>/L
+            <?php else: ?>
+              <span class="text-muted" style="font-size:1rem; font-weight:600;">No Data</span>
+            <?php endif; ?>
+          </div>
+
+          <div class="bplo-fuel-foot">
+            <span class="bplo-badge <?= $reportingCount > 0 ? 'badge-updated' : 'badge-inactive' ?>">
+              <?= e((string) $reportingCount) ?> station(s)
+            </span>
+            <span class="text-muted" style="font-size:0.76rem;">
+              <?php if ($fuel['min_price'] !== null && $fuel['max_price'] !== null): ?>
+                <?= e(formatPeso($fuel['min_price'])) ?> &ndash; <?= e(formatPeso($fuel['max_price'])) ?>
+              <?php else: ?>
+                &mdash;
+              <?php endif; ?>
+            </span>
+          </div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+
+    <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/bplo/prices-current.php">Inspect Current Prices</a>
+  <?php endif; ?>
+</section>
+
+<!-- Recent Activities & Price Trends Chart -->
 <section class="bplo-grid-2">
   <div class="bplo-card">
     <div class="bplo-card-header">
       <h2 class="bplo-card-title">Recent Regulatory &amp; Station Activities</h2>
-      <a class="bplo-header-link" href="<?= e(BASE_URL) ?>/bplo/activity-logs.php">All Activity Logs</a>
+      <a class="bplo-card-link" href="<?= e(BASE_URL) ?>/bplo/activity-logs.php">View History &rarr;</a>
     </div>
 
     <?php if ($recentActivities === []): ?>
@@ -732,7 +754,7 @@ require __DIR__ . '/_layout_top.php';
               <?php
                 $actorType = (string) ($act['actor_type'] ?? 'system');
                 $actorLabel = 'System';
-                if ($actorType === 'station') {
+                if ($actorType === 'station' || $actorType === 'station_account') {
                     $mgr = trim((string) ($act['manager_name'] ?? ''));
                     $stName = trim((string) ($act['station_name'] ?? ''));
                     $actorLabel = $mgr !== '' ? $mgr : ('Station Account #' . (int) $act['actor_id']);
@@ -750,7 +772,7 @@ require __DIR__ . '/_layout_top.php';
                 <td>
                   <strong><?= e($actorLabel) ?></strong>
                   <?php if (!empty($act['details'])): ?>
-                    <div class="text-muted" style="font-size:0.79rem;"><?= e((string) $act['details']) ?></div>
+                    <div class="text-muted" style="font-size:0.78rem;"><?= e((string) $act['details']) ?></div>
                   <?php endif; ?>
                 </td>
                 <td><span class="bplo-badge badge-submitted"><?= e((string) $act['action']) ?></span></td>
@@ -767,8 +789,23 @@ require __DIR__ . '/_layout_top.php';
 
   <div class="bplo-card">
     <div class="bplo-card-header">
+      <h2 class="bplo-card-title">Fuel Price Trends (Last <?= e((string) $periodConfig['trend_days']) ?> Days)</h2>
+      <a class="bplo-card-link" href="<?= e(BASE_URL) ?>/bplo/analytics.php">Full Analytics &rarr;</a>
+    </div>
+
+    <div class="bplo-chart-box">
+      <canvas id="bploPriceTrendChart" aria-label="Fuel price trends line chart"></canvas>
+    </div>
+    <div id="bploChartFallbackNote" class="bplo-chart-note" style="display:none;"></div>
+  </div>
+</section>
+
+<!-- Next-Week Forecast Summary & Quick Links -->
+<section class="bplo-grid-2">
+  <div class="bplo-card">
+    <div class="bplo-card-header">
       <h2 class="bplo-card-title">Next-Week Price Outlook</h2>
-      <a class="bplo-header-link" href="<?= e(BASE_URL) ?>/bplo/forecasting.php">Open Forecasting</a>
+      <a class="bplo-card-link" href="<?= e(BASE_URL) ?>/bplo/forecasting.php">Open Forecasting &rarr;</a>
     </div>
 
     <?php if ($forecastSummary === []): ?>
@@ -807,34 +844,34 @@ require __DIR__ . '/_layout_top.php';
       </p>
     <?php endif; ?>
   </div>
-</section>
 
-<!-- Quick Links -->
-<section class="bplo-card" aria-label="Quick Portal Navigation">
-  <div class="bplo-card-header">
-    <h2 class="bplo-card-title">Quick Administrative Actions</h2>
-  </div>
+  <div class="bplo-card" aria-label="Quick Portal Navigation">
+    <div class="bplo-card-header">
+      <h2 class="bplo-card-title">Quick Administrative Actions</h2>
+      <a class="bplo-card-link" href="<?= e(BASE_URL) ?>/bplo/reports.php">Monitoring Reports &rarr;</a>
+    </div>
 
-  <div class="bplo-quick-links">
-    <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/station-accounts.php">
-      <span class="bplo-quick-link-title">Station Accounts</span>
-      <span class="bplo-quick-link-desc">Manage station credentials, onboarding status &amp; resets</span>
-    </a>
+    <div class="bplo-quick-links">
+      <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/station-accounts.php">
+        <span class="bplo-quick-link-title">Station Accounts</span>
+        <span class="bplo-quick-link-desc">Manage station credentials, onboarding &amp; resets</span>
+      </a>
 
-    <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/stations.php">
-      <span class="bplo-quick-link-title">Station Records</span>
-      <span class="bplo-quick-link-desc">Inspect Mati City station permits, locations &amp; status</span>
-    </a>
+      <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/stations.php">
+        <span class="bplo-quick-link-title">Station Records</span>
+        <span class="bplo-quick-link-desc">Inspect Mati City station permits &amp; status</span>
+      </a>
 
-    <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/prices-current.php">
-      <span class="bplo-quick-link-title">Price Monitoring</span>
-      <span class="bplo-quick-link-desc">Audit current posted pump rates &amp; outdated listings</span>
-    </a>
+      <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/prices-current.php">
+        <span class="bplo-quick-link-title">Price Monitoring</span>
+        <span class="bplo-quick-link-desc">Audit current posted pump rates &amp; outdated listings</span>
+      </a>
 
-    <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/reports.php">
-      <span class="bplo-quick-link-title">Discrepancy Reports</span>
-      <span class="bplo-quick-link-desc">Review motorist price flags &amp; issue station clarifications</span>
-    </a>
+      <a class="bplo-quick-link-card" href="<?= e(BASE_URL) ?>/bplo/discrepancies.php">
+        <span class="bplo-quick-link-title">Discrepancy Reports</span>
+        <span class="bplo-quick-link-desc">Review motorist price flags &amp; issue clarifications</span>
+      </a>
+    </div>
   </div>
 </section>
 

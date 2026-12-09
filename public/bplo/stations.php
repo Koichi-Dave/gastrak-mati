@@ -16,6 +16,11 @@ $pdo = getDB();
 $pageTitle = 'Station Records';
 $activeNav = 'stations';
 
+if (isset($_GET['clear'])) {
+    BploPortalPreferences::setTableFilter('stations', []);
+    redirect(BASE_URL . '/bplo/stations.php');
+}
+
 $search = trim((string) ($_GET['search'] ?? ''));
 $statusFilter = (string) ($_GET['account_status'] ?? 'all');
 $onboardingFilter = (string) ($_GET['onboarding'] ?? 'all');
@@ -23,16 +28,11 @@ $onboardingFilter = (string) ($_GET['onboarding'] ?? 'all');
 // Restore from the admin's saved cookie preference when no explicit ?-filters are given
 // (PHP Cookie Management: setcookie() / $_COOKIE with HttpOnly, SameSite=Lax).
 $cookieFilters = BploPortalPreferences::getTableFilter('stations');
-$cookieRestored = false;
-if ($_GET['account_status'] ?? null === null) {
+$hasExplicitFilter = isset($_GET['account_status']) || isset($_GET['onboarding']) || isset($_GET['search']);
+if (!$hasExplicitFilter && $cookieFilters !== []) {
     $statusFilter = $cookieFilters['account_status'] ?? 'all';
-    $cookieRestored = true;
-}
-if ($_GET['onboarding'] ?? null === null) {
     $onboardingFilter = $cookieFilters['onboarding'] ?? 'all';
-    if (!isset($_GET['account_status'])) {
-        $cookieRestored = true;
-    }
+    $search = $cookieFilters['search'] ?? '';
 }
 
 $conditions = [];
@@ -87,11 +87,6 @@ require __DIR__ . '/_layout_top.php';
   <div class="bplo-card">
     <div class="bplo-card-header">
       <h2 class="bplo-card-title">Station Records</h2>
-      <?php if ($cookieRestored): ?>
-        <span class="bplo-badge badge-submitted" style="font-size:0.7rem; margin-left:8px;">
-          Filter restored from your saved preference (cookie)
-        </span>
-      <?php endif; ?>
     </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px;">
@@ -117,7 +112,7 @@ require __DIR__ . '/_layout_top.php';
       </div>
       <button class="btn btn-primary" type="submit">Filter</button>
       <?php if ($search !== '' || $statusFilter !== 'all' || $onboardingFilter !== 'all'): ?>
-        <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/stations.php">Clear</a>
+        <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/stations.php?clear=1">Clear</a>
       <?php endif; ?>
     </form>
 

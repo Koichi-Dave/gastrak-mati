@@ -106,6 +106,99 @@ if (isPost()) {
         }
     }
 }
+
+/* ---------------------------------------------------------------------------
+ * Presentation helpers (markup only; validation stays on the server)
+ * ------------------------------------------------------------------------- */
+
+// One password input with a show/hide button
+$renderPasswordField = static function (string $id, string $label, string $autocomplete, bool $minLength = true): void {
+    ?>
+        <div class="bplo-field">
+          <label class="bplo-label" for="<?= e($id) ?>"><?= e($label) ?></label>
+          <div class="bplo-input-wrap">
+            <input
+              class="bplo-input"
+              type="password"
+              id="<?= e($id) ?>"
+              name="<?= e($id) ?>"
+              required
+              <?= $minLength ? 'minlength="8"' : '' ?>
+              autocomplete="<?= e($autocomplete) ?>"
+            >
+            <button type="button" class="bplo-input-toggle" data-pw-toggle="<?= e($id) ?>" aria-label="Show password">
+              <i class="bi bi-eye" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+    <?php
+};
+
+// Live requirements checklist (mirrors the server rules above)
+$renderChecklist = static function (string $differsFrom): void {
+    ?>
+        <div class="bplo-password-rules" aria-live="polite">
+          <strong>Password Requirements</strong>
+          <ul class="bplo-pw-checklist">
+            <li data-rule="len"><i class="bi bi-circle" aria-hidden="true"></i><span>At least 8 characters</span></li>
+            <li data-rule="letter"><i class="bi bi-circle" aria-hidden="true"></i><span>At least one letter (A–Z or a–z)</span></li>
+            <li data-rule="number"><i class="bi bi-circle" aria-hidden="true"></i><span>At least one number (0–9)</span></li>
+            <li data-rule="match"><i class="bi bi-circle" aria-hidden="true"></i><span>Both passwords match</span></li>
+          </ul>
+          <div class="bplo-pw-note">Must differ from your <?= e($differsFrom) ?>.</div>
+        </div>
+    <?php
+};
+
+// Show/hide toggles, live checklist and a saving state on the submit button
+$passwordScript = <<<'HTML'
+<script>
+(function () {
+  document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.getAttribute('data-pw-toggle'));
+      if (!input) { return; }
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+  });
+
+  var pw = document.getElementById('new_password');
+  var confirmPw = document.getElementById('confirm_password');
+  var rules = {
+    len: function (v) { return v.length >= 8; },
+    letter: function (v) { return /[A-Za-z]/.test(v); },
+    number: function (v) { return /[0-9]/.test(v); }
+  };
+
+  function updateChecklist() {
+    if (!pw) { return; }
+    var v = pw.value;
+    var c = confirmPw ? confirmPw.value : '';
+    document.querySelectorAll('[data-rule]').forEach(function (li) {
+      var key = li.getAttribute('data-rule');
+      var ok = key === 'match' ? (v !== '' && v === c) : rules[key](v);
+      li.classList.toggle('is-met', ok);
+      li.querySelector('i').className = ok ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+    });
+  }
+  if (pw) { pw.addEventListener('input', updateChecklist); }
+  if (confirmPw) { confirmPw.addEventListener('input', updateChecklist); }
+  updateChecklist();
+
+  var form = document.getElementById('bploPasswordForm');
+  var submitBtn = document.getElementById('bploPasswordBtn');
+  if (form && submitBtn) {
+    form.addEventListener('submit', function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    });
+  }
+})();
+</script>
+HTML;
 ?>
 <?php if ($isForcedGate): ?>
 <!DOCTYPE html>
@@ -115,18 +208,23 @@ if (isPost()) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Password Change Required — <?= e(APP_NAME) ?> BPLO</title>
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/bplo.css">
 </head>
-<body class="bplo-gate-page">
+<body class="bplo-body bplo-gate-page">
   <header class="bplo-gate-topbar">
-    <span class="bplo-gate-brand"><?= e(APP_NAME) ?> — BPLO Security Gate</span>
+    <span class="bplo-gate-brandwrap">
+      <span class="bplo-brand-mark" aria-hidden="true"><i class="bi bi-fuel-pump-fill"></i></span>
+      <span class="bplo-gate-brand"><?= e(APP_NAME) ?> — BPLO Security Gate</span>
+    </span>
     <a class="bplo-gate-signout" href="<?= e(BASE_URL) ?>/bplo/logout.php">Logout</a>
   </header>
 
   <main class="bplo-gate-center">
     <section class="bplo-gate-card" aria-labelledby="gateHeading">
-      <h1 id="gateHeading" class="card-title">Update Temporary Password</h1>
-      <p class="text-muted">
+      <div class="bplo-gate-icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></div>
+      <h1 id="gateHeading" class="bplo-gate-title">Update Temporary Password</h1>
+      <p class="bplo-gate-meta">
         Signed in as <strong><?= e($bploUser['full_name']) ?></strong>
         (<?= e($bploUser['email']) ?>).
       </p>
@@ -138,7 +236,7 @@ if (isPost()) {
 
       <?php if ($errors !== []): ?>
         <div class="alert alert-danger" role="alert">
-          <ul style="margin:0; padding-left:18px;">
+          <ul class="bplo-alert-list">
             <?php foreach ($errors as $err): ?>
               <li><?= e($err) ?></li>
             <?php endforeach; ?>
@@ -146,57 +244,30 @@ if (isPost()) {
         </div>
       <?php endif; ?>
 
-      <div class="bplo-password-rules">
-        <strong>Password Requirements:</strong>
-        <ul>
-          <li>Minimum of 8 characters</li>
-          <li>At least one letter (A–Z or a–z) and one number (0–9)</li>
-          <li>Must differ from your temporary password</li>
-        </ul>
-      </div>
-
-      <form method="post" action="" novalidate>
+      <form method="post" action="" id="bploPasswordForm" novalidate>
         <?= csrfField() ?>
-        <div class="form-group">
-          <label class="form-label" for="new_password">New Password</label>
-          <input
-            class="form-control"
-            type="password"
-            id="new_password"
-            name="new_password"
-            required
-            minlength="8"
-            autocomplete="new-password"
-          >
-        </div>
 
-        <div class="form-group">
-          <label class="form-label" for="confirm_password">Confirm New Password</label>
-          <input
-            class="form-control"
-            type="password"
-            id="confirm_password"
-            name="confirm_password"
-            required
-            minlength="8"
-            autocomplete="new-password"
-          >
-        </div>
+        <?php $renderPasswordField('new_password', 'New Password', 'new-password'); ?>
+        <?php $renderPasswordField('confirm_password', 'Confirm New Password', 'new-password'); ?>
+        <?php $renderChecklist('temporary password'); ?>
 
         <div class="bplo-form-actions">
-          <button class="btn btn-primary" type="submit" style="width:100%;">
+          <button class="bplo-btn bplo-btn-primary bplo-btn-block" type="submit" id="bploPasswordBtn">
             Save New Password &amp; Continue
           </button>
         </div>
       </form>
     </section>
   </main>
+
+  <?= $passwordScript ?>
 </body>
 </html>
 <?php else: ?>
 <?php
 $pageTitle = 'Change Password';
 $activeNav = 'change-password';
+$extraScripts = $passwordScript;
 require __DIR__ . '/_layout_top.php';
 ?>
   <div class="bplo-card bplo-password-form-card">
@@ -204,14 +275,14 @@ require __DIR__ . '/_layout_top.php';
       <h2 class="bplo-card-title">Update Account Password</h2>
     </div>
 
-    <p class="text-muted">
+    <p class="bplo-gate-meta">
       Update the password for <strong><?= e($bploUser['full_name']) ?></strong>
       (<?= e($bploUser['email']) ?>).
     </p>
 
     <?php if ($errors !== []): ?>
       <div class="alert alert-danger" role="alert">
-        <ul style="margin:0; padding-left:18px;">
+        <ul class="bplo-alert-list">
           <?php foreach ($errors as $err): ?>
             <li><?= e($err) ?></li>
           <?php endforeach; ?>
@@ -219,59 +290,17 @@ require __DIR__ . '/_layout_top.php';
       </div>
     <?php endif; ?>
 
-    <div class="bplo-password-rules">
-      <strong>Password Requirements:</strong>
-      <ul>
-        <li>Minimum of 8 characters</li>
-        <li>At least one letter (A–Z or a–z) and one number (0–9)</li>
-        <li>Must differ from your current password</li>
-      </ul>
-    </div>
-
-    <form method="post" action="" novalidate>
+    <form method="post" action="" id="bploPasswordForm" novalidate>
       <?= csrfField() ?>
 
-      <div class="form-group">
-        <label class="form-label" for="current_password">Current Password</label>
-        <input
-          class="form-control"
-          type="password"
-          id="current_password"
-          name="current_password"
-          required
-          autocomplete="current-password"
-        >
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="new_password">New Password</label>
-        <input
-          class="form-control"
-          type="password"
-          id="new_password"
-          name="new_password"
-          required
-          minlength="8"
-          autocomplete="new-password"
-        >
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="confirm_password">Confirm New Password</label>
-        <input
-          class="form-control"
-          type="password"
-          id="confirm_password"
-          name="confirm_password"
-          required
-          minlength="8"
-          autocomplete="new-password"
-        >
-      </div>
+      <?php $renderPasswordField('current_password', 'Current Password', 'current-password', false); ?>
+      <?php $renderPasswordField('new_password', 'New Password', 'new-password'); ?>
+      <?php $renderPasswordField('confirm_password', 'Confirm New Password', 'new-password'); ?>
+      <?php $renderChecklist('current password'); ?>
 
       <div class="bplo-form-actions">
-        <button class="btn btn-primary" type="submit">Update Password</button>
-        <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/index.php">Cancel</a>
+        <button class="bplo-btn bplo-btn-primary" type="submit" id="bploPasswordBtn">Update Password</button>
+        <a class="bplo-btn bplo-btn-ghost" href="<?= e(BASE_URL) ?>/bplo/index.php">Cancel</a>
       </div>
     </form>
   </div>
