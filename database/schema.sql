@@ -54,9 +54,7 @@ CREATE TABLE IF NOT EXISTS `gasoline_stations` (
   KEY `idx_stations_active` (`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------------
--- 3. Station Accounts (1:1 with gasoline_stations)
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS `station_accounts` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `station_id` INT UNSIGNED NOT NULL,
