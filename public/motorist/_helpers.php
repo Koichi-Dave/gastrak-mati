@@ -351,6 +351,9 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="<?= e($csrf) ?>">
   <title><?= e($pageTitle) ?> — <?= e(APP_NAME) ?></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css">
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css">
   <?php if ($withLeaflet): ?>
@@ -422,7 +425,7 @@ function renderMotoristFooter(bool $withLeaflet = false): void
       </div>
       <div class="footer-links">
         <a href="<?= e(BASE_URL) ?>/index.php">Price Board</a>
-        <a href="<?= e(BASE_URL) ?>/motorist/estimator.php">Cost Estimator</a>
+        <a href="<?= e(BASE_URL) ?>/motorist/estimator.php">Fuel Calculator</a>
         <a href="<?= e(BASE_URL) ?>/motorist/report-submit.php">Report Discrepancy</a>
         <a href="<?= e(BASE_URL) ?>/motorist/auth.php">Motorist Portal</a>
       </div>

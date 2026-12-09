@@ -1,4 +1,16 @@
 /* Motorist Public & Reporting Portal Styles — Executive Slate, Emerald & Cobalt Civic Theme (Owner: Developer 1) */
+:root {
+  --font-sans: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
 
 :root {
   --navy-900: #0b1324;
