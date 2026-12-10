@@ -282,6 +282,12 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
     $withLeaflet = !empty($options['withLeaflet']);
     $bodyClass = trim((string) ($options['bodyClass'] ?? ''));
     $csrf = csrfToken();
+
+    $firstName = 'Motorist';
+    if (is_array($motorist) && !empty($motorist['full_name'])) {
+        $parts = explode(' ', trim((string) $motorist['full_name']));
+        $firstName = $parts[0] !== '' ? $parts[0] : 'Motorist';
+    }
     ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -293,8 +299,8 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css?v=3">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css?v=5">
   <?php if ($withLeaflet): ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -302,26 +308,156 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
 </head>
 <body<?= $bodyClass !== '' ? ' class="' . e($bodyClass) . '"' : '' ?>>
   <header class="topbar">
-    <div class="topbar-left">
-      <a class="topbar-brand" href="<?= e(BASE_URL) ?>/index.php">
-        <span class="brand-mark" aria-hidden="true">⛽</span>
-        <span><?= e(APP_NAME) ?></span>
-      </a>
-      <span class="topbar-subtitle">City of Mati BPLO</span>
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a class="topbar-brand" href="<?= e(BASE_URL) ?>/index.php">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 22V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/>
+              <path d="M3 12h12"/>
+              <path d="M15 8h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>
+              <path d="M2 22h14"/>
+            </svg>
+          </span>
+          <span><?= e(APP_NAME) ?></span>
+        </a>
+      </div>
+
+      <nav class="desktop-pill-nav" aria-label="Primary Navigation">
+        <a href="<?= e(BASE_URL) ?>/index.php" class="<?= $activeNav === 'prices' ? 'is-active' : '' ?>">
+          Fuel Prices
+        </a>
+        <a href="<?= e(BASE_URL) ?>/motorist/estimator.php" class="<?= $activeNav === 'estimator' ? 'is-active' : '' ?>">
+          Fuel Calculator
+        </a>
+        <a href="<?= e(BASE_URL) ?>/motorist/report-submit.php" class="<?= $activeNav === 'report' ? 'is-active' : '' ?>">
+          Report Price
+        </a>
+      </nav>
+
+      <div class="topbar-right">
+        <?php if ($motorist): ?>
+          <div class="account-menu" id="motoristAccountMenu">
+            <button
+              type="button"
+              class="account-trigger <?= in_array($activeNav, ['my-reports', 'profile'], true) ? 'is-active' : '' ?>"
+              id="accountMenuBtn"
+              aria-expanded="false"
+              aria-haspopup="true"
+            >
+              <span class="account-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($firstName, 0, 1))) ?></span>
+              <span class="account-name"><?= e($firstName) ?></span>
+              <svg class="account-caret" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+
+            <div class="account-dropdown" id="accountDropdown" role="menu">
+              <div class="account-dropdown-header">
+                <strong><?= e((string) ($motorist['full_name'] ?? 'Motorist')) ?></strong>
+                <span><?= e((string) ($motorist['email'] ?? '')) ?></span>
+              </div>
+              <a href="<?= e(BASE_URL) ?>/motorist/my-reports.php" role="menuitem" class="<?= $activeNav === 'my-reports' ? 'is-active' : '' ?>">
+                My Discrepancy Reports
+              </a>
+              <a href="<?= e(BASE_URL) ?>/motorist/profile.php" role="menuitem" class="<?= $activeNav === 'profile' ? 'is-active' : '' ?>">
+                Account Profile
+              </a>
+              <div class="account-dropdown-divider"></div>
+              <a href="<?= e(BASE_URL) ?>/motorist/auth.php?logout=1" role="menuitem" class="is-danger">
+                Sign Out
+              </a>
+            </div>
+          </div>
+        <?php else: ?>
+          <a href="<?= e(BASE_URL) ?>/motorist/auth.php" class="btn-signin-pill <?= $activeNav === 'auth' ? 'is-active' : '' ?>">
+            Motorist Sign In
+          </a>
+        <?php endif; ?>
+      </div>
     </div>
-    <nav class="topbar-nav" aria-label="Motorist Portal Navigation">
-      <a href="<?= e(BASE_URL) ?>/index.php" class="<?= $activeNav === 'prices' ? 'is-active' : '' ?>">Fuel Prices</a>
-      <a href="<?= e(BASE_URL) ?>/motorist/estimator.php" class="<?= $activeNav === 'estimator' ? 'is-active' : '' ?>">Fuel Calculator</a>
-      <a href="<?= e(BASE_URL) ?>/motorist/report-submit.php" class="<?= $activeNav === 'report' ? 'is-active' : '' ?>">Report Price</a>
-      <?php if ($motorist): ?>
-        <a href="<?= e(BASE_URL) ?>/motorist/my-reports.php" class="<?= $activeNav === 'my-reports' ? 'is-active' : '' ?>">My Reports</a>
-        <a href="<?= e(BASE_URL) ?>/motorist/profile.php" class="<?= $activeNav === 'profile' ? 'is-active' : '' ?>">Profile</a>
-        <a href="<?= e(BASE_URL) ?>/motorist/auth.php?logout=1" class="nav-pill-auth">Sign Out</a>
-      <?php else: ?>
-        <a href="<?= e(BASE_URL) ?>/motorist/auth.php" class="nav-pill-auth <?= $activeNav === 'auth' ? 'is-active' : '' ?>">Motorist Sign In</a>
-      <?php endif; ?>
-    </nav>
   </header>
+
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <a href="<?= e(BASE_URL) ?>/index.php" class="mobile-tab <?= $activeNav === 'prices' ? 'is-active' : '' ?>">
+      <svg class="mobile-tab-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 22V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/>
+        <path d="M3 12h12"/>
+        <path d="M15 8h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>
+        <path d="M2 22h14"/>
+      </svg>
+      <span>Prices</span>
+    </a>
+    <a href="<?= e(BASE_URL) ?>/motorist/estimator.php" class="mobile-tab <?= $activeNav === 'estimator' ? 'is-active' : '' ?>">
+      <svg class="mobile-tab-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="2" width="16" height="20" rx="2"/>
+        <line x1="8" y1="6" x2="16" y2="6"/>
+        <line x1="8" y1="11" x2="8.01" y2="11"/>
+        <line x1="12" y1="11" x2="12.01" y2="11"/>
+        <line x1="16" y1="11" x2="16.01" y2="11"/>
+        <line x1="8" y1="15" x2="8.01" y2="15"/>
+        <line x1="12" y1="15" x2="12.01" y2="15"/>
+        <line x1="16" y1="15" x2="16.01" y2="15"/>
+      </svg>
+      <span>Calculator</span>
+    </a>
+    <a href="<?= e(BASE_URL) ?>/motorist/report-submit.php" class="mobile-tab <?= $activeNav === 'report' ? 'is-active' : '' ?>">
+      <svg class="mobile-tab-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+        <line x1="4" y1="22" x2="4" y2="15"/>
+      </svg>
+      <span>Report</span>
+    </a>
+    <?php if ($motorist): ?>
+      <a href="<?= e(BASE_URL) ?>/motorist/my-reports.php" class="mobile-tab <?= $activeNav === 'my-reports' ? 'is-active' : '' ?>">
+        <svg class="mobile-tab-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        <span>My Reports</span>
+      </a>
+    <?php else: ?>
+      <a href="<?= e(BASE_URL) ?>/motorist/auth.php" class="mobile-tab <?= $activeNav === 'auth' ? 'is-active' : '' ?>">
+        <svg class="mobile-tab-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Sign In</span>
+      </a>
+    <?php endif; ?>
+  </nav>
+
+  <script>
+  (function () {
+    const btn = document.getElementById('accountMenuBtn');
+    const dropdown = document.getElementById('accountDropdown');
+    if (!btn || !dropdown) return;
+
+    function toggleDropdown(open) {
+      dropdown.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleDropdown(!dropdown.classList.contains('is-open'));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (dropdown.classList.contains('is-open') && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+        toggleDropdown(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && dropdown.classList.contains('is-open')) {
+        toggleDropdown(false);
+      }
+    });
+  })();
+  </script>
 <?php
 }
 

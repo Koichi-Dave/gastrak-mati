@@ -1,9 +1,4 @@
 <?php
-/**
- * Motorist Public Portal — Home / Price Comparison Board (Screen 3.1)
- * Zero-login Guest & Motorist View with live price benchmarks, filters, and interactive map.
- * Scope: Developer 1
- */
 
 declare(strict_types=1);
 
@@ -17,7 +12,6 @@ setLastPortalHint('motorist');
 $pdo = getDB();
 $motorist = $_SESSION['motorist_user'] ?? null;
 
-// Mati City Poblacion default reference coordinates
 const MATI_DEFAULT_LAT = 6.9551200;
 const MATI_DEFAULT_LNG = 126.2165800;
 
@@ -25,7 +19,6 @@ $fuelTypes = fetchActiveFuelTypes($pdo);
 $barangays = fetchActiveBarangays($pdo);
 $benchmarks = fetchCitywideLowestPrices($pdo);
 
-// Read & sanitize query parameters
 $searchQuery = trim((string) ($_GET['q'] ?? ''));
 $selectedBarangay = trim((string) ($_GET['barangay'] ?? ''));
 $fuelTypeParam = $_GET['fuel_type_id'] ?? '';
@@ -33,20 +26,17 @@ $selectedFuelId = (ctype_digit((string) $fuelTypeParam) && (int) $fuelTypeParam 
     ? (int) $fuelTypeParam
     : null;
 
-// Optional user geolocation coordinates passed via query params
 $userLat = is_numeric($_GET['lat'] ?? null) ? (float) $_GET['lat'] : null;
 $userLng = is_numeric($_GET['lng'] ?? null) ? (float) $_GET['lng'] : null;
 $hasCustomCoords = ($userLat !== null && $userLng !== null && $userLat >= -90 && $userLat <= 90 && $userLng >= -180 && $userLng <= 180);
 $refLat = $hasCustomCoords ? $userLat : MATI_DEFAULT_LAT;
 $refLng = $hasCustomCoords ? $userLng : MATI_DEFAULT_LNG;
 
-// Persist motorist preferences when explicit filter parameters are used
 if (isset($_GET['barangay']) || isset($_GET['fuel_type_id'])) {
     setMotoristPreferences($selectedFuelId, $selectedBarangay !== '' ? $selectedBarangay : null);
 }
 $savedPrefs = getMotoristPreferences();
 
-// Query all active stations (so instant live search/filtering works seamlessly in both directions)
 $stationSql = '
     SELECT
         gs.id,
@@ -68,7 +58,6 @@ $stationSql = '
 ';
 $rawStations = $pdo->query($stationSql)->fetchAll();
 
-// Query all current offered fuel prices for active stations
 $pricesSql = '
     SELECT
         fp.station_id,
@@ -127,7 +116,6 @@ foreach ($rawPrices as $pRow) {
     ];
 }
 
-// Assemble enriched station records
 $stations = [];
 $maxLowestCount = 0;
 $initialVisibleCount = 0;
@@ -194,7 +182,6 @@ foreach ($rawStations as $st) {
     $lat = $st['latitude'] !== null ? (float) $st['latitude'] : null;
     $lng = $st['longitude'] !== null ? (float) $st['longitude'] : null;
 
-    // Ensure every active station has valid Mati City coordinates on the map
     $matiBarangayCoords = [
         'Central' => [6.9551200, 126.2165800],
         'Matiao'  => [6.9498500, 126.2084200],
@@ -237,14 +224,11 @@ foreach ($rawStations as $st) {
     ];
 }
 
-// Mark top-ranked stations with Most Lowest Prices badge
 foreach ($stations as &$stRef) {
     $stRef['is_most_lowest'] = ($maxLowestCount > 0 && $stRef['lowest_count'] === $maxLowestCount);
 }
 unset($stRef);
 
-// Automatically sort by selected fuel price (cheapest first) when a fuel grade is chosen,
-// otherwise prioritize stations with the most lowest-priced fuels.
 usort($stations, static function (array $a, array $b) use ($selectedFuelId): int {
     if ($selectedFuelId !== null) {
         $pa = $a['selected_fuel_price'] ?? 99999.0;
@@ -267,7 +251,6 @@ usort($stations, static function (array $a, array $b) use ($selectedFuelId): int
     return strcasecmp($a['station_name'], $b['station_name']);
 });
 
-// Build lightweight JSON payload for Leaflet map & live Near Me calculations
 $mapStationsPayload = array_map(static function (array $s) use ($motorist): array {
     $reportTarget = $motorist
         ? BASE_URL . '/motorist/report-submit.php?station_id=' . $s['id']
@@ -333,12 +316,10 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       </div>
     </section>
 
-    <!-- Citywide Lowest Price Benchmark Summary Cards -->
     <section class="section-block" aria-labelledby="benchmark-heading">
       <div class="section-header">
         <div>
           <h2 id="benchmark-heading" class="section-title">Citywide Lowest Price Benchmarks</h2>
-          <p class="text-muted">Cheapest in-stock pump prices across Mati City (out-of-stock grades excluded).</p>
         </div>
       </div>
 
@@ -346,20 +327,18 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
         <?php foreach ($benchmarks as $bm): ?>
           <?php
             $isActiveFuelCard = ($selectedFuelId === (int) $bm['fuel_type_id']);
+            $hasLowestPrice = ($bm['lowest_price'] !== null);
             $cardFilterUrl = BASE_URL . '/index.php?fuel_type_id=' . (int) $bm['fuel_type_id']
                 . ($selectedBarangay !== '' ? '&barangay=' . rawurlencode($selectedBarangay) : '');
           ?>
-          <div class="benchmark-card <?= $isActiveFuelCard ? 'is-selected' : '' ?>" data-fuel-id="<?= e((string) $bm['fuel_type_id']) ?>">
+          <div class="benchmark-card <?= $hasLowestPrice ? 'has-lowest' : '' ?> <?= $isActiveFuelCard ? 'is-selected' : '' ?>" data-fuel-id="<?= e((string) $bm['fuel_type_id']) ?>">
             <div class="benchmark-top">
-              <span class="fuel-code-pill"><?= e($bm['fuel_code']) ?></span>
+              <span class="fuel-code-pill"><?= e($bm['fuel_name']) ?></span>
               <?php if ($bm['is_outdated']): ?>
                 <span class="badge badge-warning" title="Lowest benchmark price was updated 7+ days ago">7+ days</span>
-              <?php elseif ($bm['lowest_price'] !== null): ?>
-                <span class="badge badge-success">Lowest</span>
               <?php endif; ?>
             </div>
-            <div class="benchmark-name"><?= e($bm['fuel_name']) ?></div>
-            <?php if ($bm['lowest_price'] !== null): ?>
+            <?php if ($hasLowestPrice): ?>
               <div class="benchmark-price"><?= e(formatPeso($bm['lowest_price'])) ?><span class="per-liter">/L</span></div>
               <div class="benchmark-station">
                 <?php
@@ -386,7 +365,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       </div>
     </section>
 
-    <!-- Search & Filter Toolbar -->
     <section class="card filter-card" aria-label="Search and filter stations">
       <form method="GET" action="<?= e(BASE_URL) ?>/index.php" class="filter-form" id="boardFilterForm">
         <div class="filter-field filter-search">
@@ -420,7 +398,7 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
             <option value="">All Fuel Grades</option>
             <?php foreach ($fuelTypes as $ft): ?>
               <option value="<?= e((string) $ft['id']) ?>" <?= $selectedFuelId === (int) $ft['id'] ? 'selected' : '' ?>>
-                <?= e($ft['code']) ?> — <?= e($ft['name']) ?>
+                <?= e($ft['name']) ?>
               </option>
             <?php endforeach; ?>
           </select>
@@ -458,7 +436,7 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
             if (!empty($savedPrefs['fuel_type_id'])) {
                 foreach ($fuelTypes as $ft) {
                     if ((int) $ft['id'] === (int) $savedPrefs['fuel_type_id']) {
-                        $prefParts[] = $ft['code'];
+                        $prefParts[] = $ft['name'];
                         $prefQueryParts[] = 'fuel_type_id=' . (int) $ft['id'];
                         break;
                     }
@@ -473,7 +451,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       <?php endif; ?>
     </section>
 
-    <!-- Interactive Mati City Map Panel -->
     <section class="card map-section" aria-labelledby="map-heading">
       <div class="map-toolbar">
         <div>
@@ -506,7 +483,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
 
         <div id="matiMap" class="mati-map" aria-label="Interactive map of Mati City gasoline stations"></div>
 
-        <!-- Floating Selected Station Price Summary Card -->
         <aside id="mapSelectedCard" class="map-floating-card is-hidden" aria-live="polite">
           <div class="map-floating-header">
             <div>
@@ -526,7 +502,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       </div>
     </section>
 
-    <!-- Station Comparison Cards -->
     <section class="section-block" aria-labelledby="stations-heading">
       <div class="section-header">
         <div>
@@ -534,7 +509,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
             Gasoline Stations
             <span class="count-pill" id="stationsCountPill"><?= e((string) $initialVisibleCount) ?></span>
           </h2>
-          <p class="text-muted">Instant live filtering &mdash; type or pick a filter above to update results immediately.</p>
         </div>
       </div>
 
@@ -598,7 +572,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
                 <div class="fuel-grades-grid">
                   <?php foreach ($station['fuels'] as $fuel): ?>
                     <?php
-                      $stockMeta = stockStatusMeta($fuel['stock_status']);
                       $delta = formatPriceDelta($fuel['price_change']);
                       $isHighlightedFuel = ($selectedFuelId !== null && $fuel['fuel_type_id'] === $selectedFuelId);
                     ?>
@@ -607,17 +580,20 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
                       data-fuel-id="<?= e((string) $fuel['fuel_type_id']) ?>"
                     >
                       <div class="fuel-tile-top">
-                        <span class="fuel-tile-code"><?= e($fuel['fuel_code']) ?></span>
-                        <?php if ($fuel['is_lowest']): ?>
-                          <span class="lowest-tag">LOWEST</span>
-                        <?php endif; ?>
+                        <span class="fuel-tile-code"><?= e($fuel['fuel_name']) ?></span>
+                        <div class="fuel-tile-tags">
+                          <?php if ($fuel['stock_status'] === 'out_of_stock'): ?>
+                            <span class="badge badge-danger">Out of Stock</span>
+                          <?php elseif ($fuel['stock_status'] === 'low'): ?>
+                            <span class="badge badge-warning">Low Stock</span>
+                          <?php endif; ?>
+                        </div>
                       </div>
-                      <div class="fuel-tile-name"><?= e($fuel['fuel_name']) ?></div>
-                      <div class="fuel-tile-price">
-                        <?= e(formatPeso($fuel['price'])) ?><span>/L</span>
-                      </div>
-                      <div class="fuel-tile-meta">
-                        <span class="badge <?= e($stockMeta['class']) ?>"><?= e($stockMeta['label']) ?></span>
+
+                      <div class="fuel-tile-price-row">
+                        <div class="fuel-tile-price">
+                          <?= e(formatPeso($fuel['price'])) ?><span>/L</span>
+                        </div>
                         <span class="price-delta <?= e($delta['class']) ?>">
                           <?php if ($fuel['price_change'] !== null && (float) $fuel['price_change'] > 0.004): ?>
                             &#9650; <?= e($delta['text']) ?>
@@ -628,6 +604,7 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
                           <?php endif; ?>
                         </span>
                       </div>
+
                       <div class="fuel-tile-age <?= $fuel['is_outdated'] ? 'is-outdated-text' : '' ?>">
                         Updated <?= e($fuel['age_label']) ?>
                       </div>
@@ -705,10 +682,9 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
     }
 
     function stockBadgeHtml(status) {
-      if (status === 'available') return '<span class="badge badge-success">Available</span>';
       if (status === 'low') return '<span class="badge badge-warning">Low Stock</span>';
       if (status === 'out_of_stock') return '<span class="badge badge-danger">Out of Stock</span>';
-      return '<span class="badge badge-neutral">' + escapeHtml(status) + '</span>';
+      return '';
     }
 
     function openFloatingCard(station) {
@@ -735,13 +711,14 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
         fuelsEl.innerHTML = '<p class="text-muted">No active price listings.</p>';
       } else {
         fuelsEl.innerHTML = station.fuels.map((f) => {
-          const lowestTag = f.is_lowest ? '<span class="lowest-tag">LOWEST</span>' : '';
+          const lowestTag = (f.is_lowest && f.stock_status !== 'out_of_stock') ? '<span class="lowest-tag">LOWEST</span>' : '';
+          const stockTag = stockBadgeHtml(f.stock_status);
           return `
             <div class="mfc-fuel-row">
               <div>
-                <strong>${escapeHtml(f.fuel_code)}</strong>
+                <strong>${escapeHtml(f.fuel_name)}</strong>
                 ${lowestTag}
-                <div class="mfc-fuel-sub">${stockBadgeHtml(f.stock_status)}</div>
+                ${stockTag ? `<div class="mfc-fuel-sub">${stockTag}</div>` : ''}
               </div>
               <div class="mfc-fuel-price">${formatPesoJs(f.price)}/L</div>
             </div>
@@ -783,7 +760,7 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
 
     function buildStationPopup(st) {
       const topPrices = (st.fuels || []).slice(0, 4).map((f) =>
-        `<div><strong>${escapeHtml(f.fuel_code)}:</strong> ${formatPesoJs(f.price)}/L ${f.is_lowest ? '(Lowest)' : ''}</div>`
+        `<div><strong>${escapeHtml(f.fuel_name)}:</strong> ${formatPesoJs(f.price)}/L ${f.is_lowest ? '(Lowest)' : ''}</div>`
       ).join('');
       const distLine = st.distance_km !== null
         ? `<div class="text-muted" style="font-size:0.8rem;">${Number(st.distance_km).toFixed(2)} km away</div>`
@@ -896,7 +873,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       mapContainer.innerHTML = '<div class="map-offline-fallback">Interactive map tiles require internet access. Station GPS coordinates are listed on each card and Station Details page.</div>';
     }
 
-    // Focus map on station button
     document.querySelectorAll('.js-focus-map-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const sid = Number(btn.getAttribute('data-station-id'));
@@ -912,7 +888,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       });
     });
 
-    // Full-screen map toggle + Esc support
     function setFullscreen(enable) {
       if (!mapWrapper) return;
       mapWrapper.classList.toggle('is-fullscreen', enable);
@@ -934,7 +909,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       }
     });
 
-    // Near Me geolocation handler + live continuous movement tracking (watchPosition)
     function applyCoordinates(lat, lng, usedFallback, statusLabel, accuracyMeters, options = {}) {
       const panMap = options.panMap !== false;
       const openPopupNow = Boolean(options.openPopup);
@@ -964,7 +938,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       if (latInput) latInput.value = lat.toFixed(7);
       if (lngInput) lngInput.value = lng.toFixed(7);
 
-      // Sort cards by nearest distance when Near Me is triggered
       sortByNearestActive = true;
       applyLiveFilters(true);
 
@@ -1030,16 +1003,13 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
             ? `Live tracking active (~${acc}m accuracy)`
             : 'Live tracking active';
 
-          // Always move the blue icon immediately; smoothly pan map when moved > 15m
           applyCoordinates(newLat, newLng, false, accText, pos.coords.accuracy, {
             panMap: movedKm > 0.015,
             openPopup: false,
             showNearestCard: false
           });
         },
-        () => {
-          // Ignore transient watch errors once initial fix is active
-        },
+        () => {},
         {
           enableHighAccuracy: true,
           timeout: 15000,
@@ -1133,15 +1103,12 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
             if (perm.state === 'prompt' && locationStatusText) {
               locationStatusText.textContent = 'Please click "Allow" on the browser location prompt...';
             }
-          } catch (_) {
-            // Permissions API unavailable for geolocation in some browsers
-          }
+          } catch (_) {}
         }
 
         let pos = null;
         let lastErr = null;
 
-        // Pass 1: Fast Wi-Fi / Windows Location Service / cached fix (8s timeout)
         try {
           pos = await getBrowserPosition({
             enableHighAccuracy: false,
@@ -1150,7 +1117,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
           });
         } catch (err1) {
           lastErr = err1;
-          // Pass 2: Retry with high-accuracy GPS if unavailable or timed out
           if (err1 && err1.code !== 1) {
             if (locationStatusText) {
               locationStatusText.textContent = 'Retrying with high-accuracy GPS...';
@@ -1181,7 +1147,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
           return;
         }
 
-        // Browser geolocation failed — try IP geolocation fallback before Poblacion center
         const errCode = lastErr ? lastErr.code : 0;
         const baseReason = errCode === 1
           ? 'Location permission denied'

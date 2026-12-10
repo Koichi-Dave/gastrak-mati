@@ -1,10 +1,4 @@
 <?php
-/**
- * Motorist Portal — My Discrepancy Reports & Public Transparency Log
- * Shows the logged-in motorist's submitted reports with evidence preview, status badges,
- * station response, and BPLO resolution notes, plus an anonymized citywide transparency log.
- * Scope: Developer 1
- */
 
 declare(strict_types=1);
 
@@ -14,14 +8,12 @@ require_once __DIR__ . '/_helpers.php';
 $motorist = requireMotorist();
 $pdo = getDB();
 
-$view = ($_GET['view'] ?? 'mine') === 'public' ? 'public' : 'mine';
 $allowedStatuses = ['pending', 'under_review', 'clarification_requested', 'verified', 'resolved', 'dismissed'];
 $statusFilter = trim((string) ($_GET['status'] ?? ''));
 if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = '';
 }
 
-// Fetch motorist's own summary counts
 $countStmt = $pdo->prepare(
     'SELECT
         COUNT(*) AS total_count,
@@ -39,80 +31,41 @@ $summaryCounts = $countStmt->fetch() ?: [
     'dismissed_count' => 0,
 ];
 
-// Query reports based on active view tab
-$reports = [];
-if ($view === 'mine') {
-    $sql = '
-        SELECT
-            r.id,
-            r.reference_code,
-            r.station_id,
-            gs.station_name,
-            gs.brand,
-            gs.barangay,
-            ft.code AS fuel_code,
-            ft.name AS fuel_name,
-            r.reported_price,
-            r.posted_price,
-            r.description,
-            r.evidence_path,
-            r.status,
-            r.bplo_notes,
-            r.station_response,
-            r.resolved_at,
-            r.created_at
-        FROM price_discrepancy_reports r
-        INNER JOIN gasoline_stations gs ON gs.id = r.station_id
-        INNER JOIN fuel_types ft ON ft.id = r.fuel_type_id
-        WHERE r.motorist_id = :motorist_id
-    ';
-    $params = [':motorist_id' => (int) $motorist['id']];
+$sql = '
+    SELECT
+        r.id,
+        r.reference_code,
+        r.station_id,
+        gs.station_name,
+        gs.brand,
+        gs.barangay,
+        ft.code AS fuel_code,
+        ft.name AS fuel_name,
+        r.reported_price,
+        r.posted_price,
+        r.description,
+        r.evidence_path,
+        r.status,
+        r.bplo_notes,
+        r.station_response,
+        r.resolved_at,
+        r.created_at
+    FROM price_discrepancy_reports r
+    INNER JOIN gasoline_stations gs ON gs.id = r.station_id
+    INNER JOIN fuel_types ft ON ft.id = r.fuel_type_id
+    WHERE r.motorist_id = :motorist_id
+';
+$params = [':motorist_id' => (int) $motorist['id']];
 
-    if ($statusFilter !== '') {
-        $sql .= ' AND r.status = :status';
-        $params[':status'] = $statusFilter;
-    }
-
-    $sql .= ' ORDER BY r.created_at DESC, r.id DESC';
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $reports = $stmt->fetchAll();
-} else {
-    // Anonymized citywide public transparency log (never selects or exposes motorist PII)
-    $sql = '
-        SELECT
-            r.id,
-            r.reference_code,
-            r.station_id,
-            gs.station_name,
-            gs.brand,
-            gs.barangay,
-            ft.code AS fuel_code,
-            ft.name AS fuel_name,
-            r.reported_price,
-            r.posted_price,
-            r.status,
-            r.bplo_notes,
-            r.station_response,
-            r.resolved_at,
-            r.created_at
-        FROM price_discrepancy_reports r
-        INNER JOIN gasoline_stations gs ON gs.id = r.station_id AND gs.is_active = 1
-        INNER JOIN fuel_types ft ON ft.id = r.fuel_type_id
-        WHERE 1 = 1
-    ';
-    $params = [];
-
-    if ($statusFilter !== '') {
-        $sql .= ' AND r.status = :status';
-        $params[':status'] = $statusFilter;
-    }
-
-    $sql .= ' ORDER BY r.created_at DESC, r.id DESC LIMIT 50';
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $reports = $stmt->fetchAll();
+if ($statusFilter !== '') {
+    $sql .= ' AND r.status = :status';
+    $params[':status'] = $statusFilter;
 }
+
+$sql .= ' ORDER BY r.created_at DESC, r.id DESC';
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$reports = $stmt->fetchAll();
 
 renderMotoristHeader('My Discrepancy Reports', 'my-reports');
 ?>
@@ -122,10 +75,10 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
     <section class="public-hero hero-compact">
       <div class="hero-content">
         <div>
-          <span class="hero-eyebrow">Discrepancy Tracker &amp; Transparency</span>
+          <span class="hero-eyebrow">Discrepancy Tracker</span>
           <h1>My Discrepancy Reports</h1>
           <p>
-            Track BPLO inspection progress, station responses, and Mati City's anonymized public discrepancy log.
+            Track BPLO inspection progress, station responses, and official resolution notes for your submitted reports.
           </p>
         </div>
         <div class="hero-actions">
@@ -134,7 +87,6 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
       </div>
     </section>
 
-    <!-- Summary KPI Cards -->
     <section class="estimator-summary-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
       <div class="card summary-kpi">
         <span class="kpi-label">My Total Reports</span>
@@ -154,26 +106,15 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
       </div>
     </section>
 
-    <!-- View Tabs & Status Filter -->
     <section class="card">
       <div class="reports-toolbar">
-        <div class="view-tabs" role="tablist">
-          <a
-            href="<?= e(BASE_URL) ?>/motorist/my-reports.php?view=mine<?= $statusFilter !== '' ? '&status=' . e(rawurlencode($statusFilter)) : '' ?>"
-            class="view-tab-link <?= $view === 'mine' ? 'is-active' : '' ?>"
-          >
-            My Submitted Reports (<?= e((string) ((int) $summaryCounts['total_count'])) ?>)
-          </a>
-          <a
-            href="<?= e(BASE_URL) ?>/motorist/my-reports.php?view=public<?= $statusFilter !== '' ? '&status=' . e(rawurlencode($statusFilter)) : '' ?>"
-            class="view-tab-link <?= $view === 'public' ? 'is-active' : '' ?>"
-          >
-            Citywide Transparency Log
-          </a>
+        <div>
+          <h2 class="card-title" style="margin: 0;">
+            Submitted Reports (<?= e((string) count($reports)) ?>)
+          </h2>
         </div>
 
         <form method="GET" action="<?= e(BASE_URL) ?>/motorist/my-reports.php" class="inline-filter-form">
-          <input type="hidden" name="view" value="<?= e($view) ?>">
           <label for="statusFilter" class="sr-only">Filter by status</label>
           <select id="statusFilter" name="status" class="form-control" onchange="this.form.submit()">
             <option value="">All Statuses</option>
@@ -187,23 +128,11 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
         </form>
       </div>
 
-      <?php if ($view === 'public'): ?>
-        <p class="text-muted" style="margin-bottom:16px;">
-          Citywide log of recent discrepancy submissions across Mati City stations. Reporter identities are kept strictly confidential.
-        </p>
-      <?php endif; ?>
-
       <?php if (empty($reports)): ?>
         <div class="empty-state">
-          <h3><?= $view === 'mine' ? 'No discrepancy reports found' : 'No matching public log entries' ?></h3>
-          <p class="text-muted">
-            <?= $view === 'mine'
-                ? 'You have not filed any reports matching this filter yet.'
-                : 'Try selecting All Statuses to view recent citywide discrepancy activity.' ?>
-          </p>
-          <?php if ($view === 'mine'): ?>
-            <a href="<?= e(BASE_URL) ?>/motorist/report-submit.php" class="btn btn-primary">File a Price Discrepancy Report</a>
-          <?php endif; ?>
+          <h3>No discrepancy reports found</h3>
+          <p class="text-muted">You have not filed any reports matching this filter yet.</p>
+          <a href="<?= e(BASE_URL) ?>/motorist/report-submit.php" class="btn btn-primary">File a Price Discrepancy Report</a>
         </div>
       <?php else: ?>
         <div class="reports-list">
@@ -214,7 +143,7 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
               $posted = (float) $rep['posted_price'];
               $variance = $reported - $posted;
               $hasEvidence = false;
-              if ($view === 'mine' && !empty($rep['evidence_path'])) {
+              if (!empty($rep['evidence_path'])) {
                   $cleanPath = ltrim(str_replace(['\\', '..'], ['/', ''], (string) $rep['evidence_path']), '/');
                   $fullPath = STORAGE_PATH . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanPath);
                   $hasEvidence = is_file($fullPath);
@@ -261,7 +190,7 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
                 </div>
               </div>
 
-              <?php if ($view === 'mine' && !empty($rep['description'])): ?>
+              <?php if (!empty($rep['description'])): ?>
                 <div class="report-body-block">
                   <strong>Your Observation:</strong>
                   <p><?= e($rep['description']) ?></p>
