@@ -1,8 +1,4 @@
 <?php
-/**
- * Motorist Portal — Shared Layout, Formatting & Query Helpers
- * Scope: Public & Motorist Portal (Developer 1)
- */
 
 declare(strict_types=1);
 
@@ -15,9 +11,6 @@ if (
     exit('Direct access forbidden.');
 }
 
-/**
- * Resolve a safe internal redirect path so open redirects are prevented.
- */
 function safeMotoristRedirectTarget(?string $rawTarget, string $fallback = ''): string
 {
     $default = $fallback !== '' ? $fallback : BASE_URL . '/index.php';
@@ -30,7 +23,6 @@ function safeMotoristRedirectTarget(?string $rawTarget, string $fallback = ''): 
         return $default;
     }
 
-    // Disallow scheme-relative or external URLs unless they match BASE_URL
     if (str_starts_with($target, '//')) {
         return $default;
     }
@@ -50,7 +42,6 @@ function safeMotoristRedirectTarget(?string $rawTarget, string $fallback = ''): 
         return $default;
     }
 
-    // Relative path within public/ or motorist/
     if (preg_match('#^(index\.php|motorist/[a-zA-Z0-9_-]+\.php)(\?.*)?$#', $target) === 1) {
         return BASE_URL . '/' . $target;
     }
@@ -58,9 +49,6 @@ function safeMotoristRedirectTarget(?string $rawTarget, string $fallback = ''): 
     return $default;
 }
 
-/**
- * Determine whether a fuel price timestamp is outdated (> OUTDATED_DAYS_DEFAULT days).
- */
 function isPriceOutdated(?string $effectiveAt): bool
 {
     if ($effectiveAt === null || trim($effectiveAt) === '') {
@@ -76,9 +64,6 @@ function isPriceOutdated(?string $effectiveAt): bool
     return $days >= OUTDATED_DAYS_DEFAULT;
 }
 
-/**
- * Return integer whole days since a given datetime.
- */
 function getDaysSince(?string $datetime): int
 {
     if ($datetime === null || trim($datetime) === '') {
@@ -91,9 +76,6 @@ function getDaysSince(?string $datetime): int
     return max(0, (int) floor((time() - $ts) / 86400));
 }
 
-/**
- * Format relative age label for price updates.
- */
 function formatPriceAge(?string $datetime): string
 {
     if ($datetime === null || trim($datetime) === '') {
@@ -116,11 +98,6 @@ function formatPriceAge(?string $datetime): string
     return $days === 1 ? '1 day ago' : $days . ' days ago';
 }
 
-/**
- * Format price_change delta with arrow & CSS class.
- *
- * @return array{text: string, class: string}
- */
 function formatPriceDelta(float|int|string|null $priceChange): array
 {
     if ($priceChange === null || $priceChange === '') {
@@ -143,11 +120,6 @@ function formatPriceDelta(float|int|string|null $priceChange): array
     return ['text' => '₱0.00', 'class' => 'delta-flat'];
 }
 
-/**
- * Badge metadata for station operating_status.
- *
- * @return array{label: string, class: string}
- */
 function operatingStatusMeta(string $status): array
 {
     return match ($status) {
@@ -158,11 +130,6 @@ function operatingStatusMeta(string $status): array
     };
 }
 
-/**
- * Badge metadata for fuel/station stock_status.
- *
- * @return array{label: string, class: string}
- */
 function stockStatusMeta(string $status): array
 {
     return match ($status) {
@@ -173,11 +140,6 @@ function stockStatusMeta(string $status): array
     };
 }
 
-/**
- * Badge metadata for discrepancy report status.
- *
- * @return array{label: string, class: string}
- */
 function reportStatusMeta(string $status): array
 {
     return match ($status) {
@@ -191,9 +153,6 @@ function reportStatusMeta(string $status): array
     };
 }
 
-/**
- * Compute Haversine distance in kilometers between two GPS coordinates.
- */
 function haversineDistanceKm(float $lat1, float $lon1, float $lat2, float $lon2): float
 {
     $earthRadiusKm = 6371.0;
@@ -208,11 +167,6 @@ function haversineDistanceKm(float $lat1, float $lon1, float $lat2, float $lon2)
     return $earthRadiusKm * $c;
 }
 
-/**
- * Fetch all active fuel types ordered by sort_order.
- *
- * @return array<int, array<string, mixed>>
- */
 function fetchActiveFuelTypes(PDO $pdo): array
 {
     $stmt = $pdo->query(
@@ -224,11 +178,6 @@ function fetchActiveFuelTypes(PDO $pdo): array
     return $stmt->fetchAll();
 }
 
-/**
- * Fetch distinct active barangays from gasoline_stations.
- *
- * @return array<int, string>
- */
 function fetchActiveBarangays(PDO $pdo): array
 {
     $stmt = $pdo->query(
@@ -240,11 +189,6 @@ function fetchActiveBarangays(PDO $pdo): array
     return array_map(static fn (mixed $v): string => (string) $v, $stmt->fetchAll(PDO::FETCH_COLUMN));
 }
 
-/**
- * Compute citywide lowest current price per active fuel type, excluding out_of_stock fuels.
- *
- * @return array<int, array<string, mixed>> Keyed by fuel_type_id
- */
 function fetchCitywideLowestPrices(PDO $pdo): array
 {
     $sql = '
@@ -331,11 +275,6 @@ function fetchCitywideLowestPrices(PDO $pdo): array
     return $benchmarks;
 }
 
-/**
- * Render shared top header and navigation for the Public & Motorist Portal.
- *
- * @param array{withLeaflet?: bool, bodyClass?: string} $options
- */
 function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', array $options = []): void
 {
     initSession();
@@ -353,7 +292,7 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
   <title><?= e($pageTitle) ?> — <?= e(APP_NAME) ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css">
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css">
   <?php if ($withLeaflet): ?>
@@ -386,9 +325,6 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
 <?php
 }
 
-/**
- * Render one-time flash message banner if present in session.
- */
 function renderMotoristFlash(): void
 {
     $flash = getFlash();
@@ -409,9 +345,6 @@ function renderMotoristFlash(): void
     <?php
 }
 
-/**
- * Render shared footer and script tags for the Public & Motorist Portal.
- */
 function renderMotoristFooter(bool $withLeaflet = false): void
 {
     ?>

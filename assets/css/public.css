@@ -1944,3 +1944,130 @@ body.map-fullscreen-open {
     max-width: none;
   }
 }
+
+:root {
+  --font-sans: 'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html {
+  font-size: 14px;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-size: 0.928rem; /* ~13px–14px clean dashboard body */
+  line-height: 1.45;
+  color: #0f172a;
+}
+
+/* Topbar & Navigation */
+.topbar-brand {
+  font-size: 1.07rem; /* ~15px */
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.topbar-subtitle {
+  font-size: 0.785rem; /* ~11px */
+  font-weight: 500;
+}
+
+.topbar-nav a {
+  font-size: 0.928rem; /* ~13px */
+  font-weight: 500;
+}
+
+/* Page Headings & Eyebrow Labels */
+.hero-eyebrow {
+  font-size: 0.785rem; /* ~11px uppercase label like BPLO portal */
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.public-hero h1 {
+  font-size: 1.64rem; /* ~23px bold page title like "BPLO Dashboard Overview" */
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.public-hero p {
+  font-size: 0.928rem; /* ~13px */
+}
+
+/* Section & Card Titles */
+.section-title,
+.card-title {
+  font-size: 1.14rem; /* ~16px semi-bold like "Monitoring Overview" */
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.station-card-name {
+  font-size: 1.07rem; /* ~15px */
+  font-weight: 600;
+}
+
+/* Benchmark & Fuel Price Numbers */
+.benchmark-name,
+.fuel-tile-name {
+  font-size: 0.928rem; /* ~13px */
+  font-weight: 600;
+}
+
+.benchmark-price,
+.fuel-tile-price {
+  font-size: 1.42rem; /* ~20px bold price readout like "₱61.04/L" */
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.benchmark-price .per-liter,
+.fuel-tile-price span {
+  font-size: 1rem; /* ~14px */
+  font-weight: 600;
+}
+
+/* Forms, Buttons, Pills & Badges */
+.form-label {
+  font-size: 0.857rem; /* ~12px */
+  font-weight: 600;
+}
+
+.form-control,
+.btn {
+  font-size: 0.928rem; /* ~13px */
+  font-weight: 500;
+}
+
+.btn-sm {
+  font-size: 0.857rem; /* ~12px */
+}
+
+.badge,
+.fuel-code-pill,
+.fuel-tile-code,
+.brand-chip,
+.distance-pill,
+.lowest-tag {
+  font-size: 0.785rem; /* ~11px */
+  font-weight: 600;
+}
+
+.text-muted,
+.station-meta-line,
+.fuel-tile-age,
+.hours-text {
+  font-size: 0.857rem; /* ~12px */
+}
