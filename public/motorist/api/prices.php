@@ -16,6 +16,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 3) . '/includes/api_guard.php';
+require_once dirname(__DIR__, 3) . '/includes/station_hours.php';
 
 requireHttpMethod(['GET']);
 $auth = requireApiAuth();
@@ -37,6 +38,9 @@ if ($barangayRaw !== null && trim((string) $barangayRaw) !== '') {
 }
 
 $pdo = DatabaseConnection::getInstance();
+ensureStationHoursColumns($pdo);
+$effectiveHoursSql = stationEffectiveOperatingHoursSql('gs');
+$effectiveStatusSql = stationEffectiveOperatingStatusSql('gs');
 
 $sql = '
     SELECT
@@ -48,8 +52,11 @@ $sql = '
         gs.address,
         gs.latitude,
         gs.longitude,
-        gs.operating_hours,
-        gs.operating_status,
+        ' . $effectiveHoursSql . ' AS operating_hours,
+        ' . $effectiveStatusSql . ' AS operating_status,
+        (gs.temporary_hours_starts_at <= NOW() AND gs.temporary_hours_ends_at > NOW()) AS is_temporary_hours_active,
+        gs.temporary_hours_starts_at,
+        gs.temporary_hours_ends_at,
         COALESCE(sft.stock_status, gs.stock_status) AS stock_status,
         ft.id AS fuel_type_id,
         ft.code AS fuel_code,
@@ -103,6 +110,9 @@ $prices = array_map(static function (array $row): array {
         'longitude'         => $row['longitude'] !== null ? (float) $row['longitude'] : null,
         'operating_hours'   => (string) $row['operating_hours'],
         'operating_status'  => (string) $row['operating_status'],
+        'is_temporary_hours_active' => (bool) $row['is_temporary_hours_active'],
+        'temporary_hours_starts_at' => $row['temporary_hours_starts_at'] !== null ? (string) $row['temporary_hours_starts_at'] : null,
+        'temporary_hours_ends_at' => $row['temporary_hours_ends_at'] !== null ? (string) $row['temporary_hours_ends_at'] : null,
         'stock_status'      => (string) $row['stock_status'],
         'fuel_type_id'      => (int) $row['fuel_type_id'],
         'fuel_code'         => (string) $row['fuel_code'],

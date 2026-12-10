@@ -207,10 +207,9 @@ function requireBplo(bool $allowPasswordGate = false): array
 }
 
 /**
- * Require an authenticated Station account (with 1:1 station profile).
- * Enforces station onboarding gate unless $allowOnboarding is true.
+ * Require an authenticated Station account and enforce registration/password gates.
  */
-function requireStation(bool $allowOnboarding = false): array
+function requireStation(bool $allowOnboarding = false, bool $allowPasswordChange = false): array
 {
     initSession();
 
@@ -219,8 +218,17 @@ function requireStation(bool $allowOnboarding = false): array
     }
 
     $stationUser = $_SESSION['station_user'];
-    if (!$allowOnboarding && empty($stationUser['onboarding_completed'])) {
+    $registrationRequired = !empty($stationUser['must_complete_registration']);
+    if (!$allowOnboarding && ($registrationRequired || empty($stationUser['onboarding_completed']))) {
         redirect(BASE_URL . '/station/onboarding.php');
+    }
+    if (
+        !$allowOnboarding
+        && !$allowPasswordChange
+        && !$registrationRequired
+        && !empty($stationUser['must_change_password'])
+    ) {
+        redirect(BASE_URL . '/station/change-password.php');
     }
 
     return $stationUser;
