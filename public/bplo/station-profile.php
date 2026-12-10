@@ -7,12 +7,14 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
 
 $bploUser = requireBplo();
 $pdo = getDB();
 
 $pageTitle = 'Station Profile';
 $activeNav = 'stations';
+$extraHead = '<style>.bplo-page-title-bar{display:none;}</style>';
 
 $stationId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if ($stationId === false || $stationId === null || $stationId <= 0) {
@@ -22,7 +24,7 @@ if ($stationId === false || $stationId === null || $stationId <= 0) {
 
 $historyFuelFilter = (string) ($_GET['fuel_type'] ?? '');
 
-$station = $pdo->prepare(
+$stationStmt = $pdo->prepare(
     'SELECT gs.id, gs.station_name, gs.brand, gs.barangay, gs.address, gs.contact_number,
             gs.permit_number, gs.latitude, gs.longitude, gs.operating_hours, gs.operating_status,
             gs.stock_status, gs.board_photo_path, gs.onboarding_completed, gs.is_active, gs.created_at
@@ -30,30 +32,99 @@ $station = $pdo->prepare(
      WHERE gs.id = :id
      LIMIT 1'
 );
-$station->execute([':id' => $stationId]);
-$station = $station->fetch();
+$stationStmt->execute([':id' => $stationId]);
+$station = $stationStmt->fetch();
 
 if ($station === false) {
     header('Location: ' . BASE_URL . '/bplo/stations.php');
     exit;
 }
 
-$account = $pdo->prepare(
+$accountStmt = $pdo->prepare(
     'SELECT sa.id, sa.full_name AS manager_name, sa.email, sa.must_change_password,
             sa.is_active AS account_active, sa.created_at, sa.last_login_at
      FROM station_accounts sa
      WHERE sa.station_id = :id
      LIMIT 1'
 );
-$account->execute([':id' => $stationId]);
-$account = $account->fetch();
+$accountStmt->execute([':id' => $stationId]);
+$account = $accountStmt->fetch();
+
+// POST: BPLO Reset Station Temporary Password (credential governance only; station profile stays read-only)
+$errors = [];
+if (isPost() && isset($_POST['action_reset_station_password'])) {
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $errors[] = 'Invalid security token. Please refresh the page and try again.';
+    } elseif ($account === false) {
+        $errors[] = 'No station account exists for this station.';
+    } else {
+        try {
+            $upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            $lower = 'abcdefghijklmnopqrstuvwxyz';
+            $digits = '0123456789';
+            $pool = $upper . $lower . $digits;
+            $tempPassword = $upper[random_int(0, strlen($upper) - 1)]
+                . $lower[random_int(0, strlen($lower) - 1)]
+                . $digits[random_int(0, strlen($digits) - 1)];
+            for ($i = 3; $i < 10; $i++) {
+                $tempPassword .= $pool[random_int(0, strlen($pool) - 1)];
+            }
+            $tempPassword = str_shuffle($tempPassword);
+
+            $resetStmt = $pdo->prepare(
+                'UPDATE station_accounts
+                 SET password_hash = :password_hash,
+                     must_change_password = 1,
+                     failed_login_attempts = 0,
+                     locked_until = NULL
+                 WHERE id = :account_id AND station_id = :station_id'
+            );
+            $resetStmt->execute([
+                ':password_hash' => password_hash($tempPassword, PASSWORD_DEFAULT),
+                ':account_id'    => (int) $account['id'],
+                ':station_id'    => $stationId,
+            ]);
+
+            logActivity(
+                $pdo,
+                'bplo_user',
+                (int) $bploUser['id'],
+                'Reset Station Temporary Password',
+                sprintf(
+                    'Issued temporary password reset for station "%s" (%s).',
+                    (string) $station['station_name'],
+                    (string) $account['email']
+                )
+            );
+
+            $_SESSION['_station_temp_pw_notice'] = [
+                'station_id'   => $stationId,
+                'station_name' => (string) $station['station_name'],
+                'email'        => (string) $account['email'],
+                'password'     => $tempPassword,
+            ];
+
+            setFlash('success', 'Temporary password reset issued for ' . (string) $account['email'] . '.');
+            redirect(BASE_URL . '/bplo/station-profile.php?id=' . $stationId . ($historyFuelFilter !== '' ? '&fuel_type=' . urlencode($historyFuelFilter) : ''));
+        } catch (Throwable) {
+            $errors[] = 'Unable to reset temporary password due to a database error.';
+        }
+    }
+}
+
+$tempPwNotice = $_SESSION['_station_temp_pw_notice'] ?? null;
+if (is_array($tempPwNotice) && (int) ($tempPwNotice['station_id'] ?? 0) === $stationId) {
+    unset($_SESSION['_station_temp_pw_notice']);
+} else {
+    $tempPwNotice = null;
+}
 
 // Fuel types for filter dropdown
 $fuelTypes = $pdo->query('SELECT id, name FROM fuel_types WHERE is_active = 1 ORDER BY sort_order ASC, id ASC')->fetchAll();
 
 // Current fuel prices: latest current price per active station_fuel_types row
-$currentPrices = $pdo->prepare(
-    '     SELECT ft.id AS fuel_type_id, ft.name, ft.code,
+$currentPricesStmt = $pdo->prepare(
+    'SELECT ft.id AS fuel_type_id, ft.name, ft.code,
             fp.price AS submitted_price, fp.previous_price, fp.price_change AS price_delta,
             fp.effective_at AS effective_date, fp.created_at AS submitted_at, fp.notes
      FROM station_fuel_types sft
@@ -65,8 +136,8 @@ $currentPrices = $pdo->prepare(
        AND fp.is_current = 1
      ORDER BY ft.sort_order ASC, ft.id ASC'
 );
-$currentPrices->execute([':station_id' => $stationId]);
-$currentPrices = $currentPrices->fetchAll();
+$currentPricesStmt->execute([':station_id' => $stationId]);
+$currentPrices = $currentPricesStmt->fetchAll();
 
 // Fuel price history: append-only log, newest first, filterable by fuel type
 $historyParams = [':station_id' => $stationId];
@@ -76,8 +147,8 @@ if ($historyFuelFilter !== '') {
     $historyParams[':fuel_type_id'] = (int) $historyFuelFilter;
 }
 
-$history = $pdo->prepare(
-    '     SELECT fp.id, fp.price AS submitted_price, fp.previous_price, fp.price_change AS price_delta,
+$historyStmt = $pdo->prepare(
+    'SELECT fp.id, fp.price AS submitted_price, fp.previous_price, fp.price_change AS price_delta,
             fp.effective_at AS effective_date, fp.created_at AS submitted_at, fp.notes,
             ft.name, ft.code
      FROM fuel_prices fp
@@ -86,197 +157,419 @@ $history = $pdo->prepare(
      ORDER BY fp.effective_at DESC, fp.id DESC
      LIMIT 100'
 );
-$history->execute($historyParams);
-$history = $history->fetchAll();
+$historyStmt->execute($historyParams);
+$history = $historyStmt->fetchAll();
+
+// Derived display helpers
+$managerDisplay = $account !== false && !empty($account['manager_name'])
+    ? (string) $account['manager_name']
+    : 'Unassigned';
+
+$isStationActive = (int) $station['is_active'] === 1;
+$isOnboarded = (int) $station['onboarding_completed'] === 1;
+$opStatus = strtolower((string) ($station['operating_status'] ?? 'open'));
+$opBadgeClass = match ($opStatus) {
+    'open'    => 'badge-active',
+    'limited' => 'badge-under-review',
+    default   => 'badge-outdated',
+};
+$opLabel = 'Operating: ' . ucfirst($opStatus);
+
+$stockRaw = strtolower((string) ($station['stock_status'] ?? 'available'));
+$stockBadgeClass = match ($stockRaw) {
+    'available' => 'badge-active',
+    'low'       => 'badge-under-review',
+    default     => 'badge-outdated',
+};
+$stockLabel = 'Stock: ' . ucwords(str_replace('_', ' ', $stockRaw));
+
+$formatDelta = static function (mixed $val): array {
+    if ($val === null || $val === '') {
+        return ['text' => '—', 'color' => '#64748b'];
+    }
+    $num = (float) $val;
+    if ($num > 0) {
+        return ['text' => '+₱' . number_format($num, 2), 'color' => '#146c2e'];
+    }
+    if ($num < 0) {
+        return ['text' => '-₱' . number_format(abs($num), 2), 'color' => '#b91c1c'];
+    }
+    return ['text' => '₱0.00', 'color' => '#64748b'];
+};
 
 require __DIR__ . '/_layout_top.php';
 ?>
-  <div class="bplo-card">
-    <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Station Profile — <?= e($station['station_name']) ?></h2>
-      <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/stations.php">Back to Station Records</a>
+
+  <?php if ($errors !== []): ?>
+    <div class="alert alert-danger" role="alert">
+      <ul style="margin:0; padding-left:18px;">
+        <?php foreach ($errors as $err): ?>
+          <li><?= e($err) ?></li>
+        <?php endforeach; ?>
+      </ul>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($tempPwNotice !== null): ?>
+    <div class="bplo-temp-pass-box" role="status">
+      <strong>One-Time Temporary Password Generated</strong>
+      <div>
+        Share this temporary password securely with the manager of
+        <strong><?= e((string) $tempPwNotice['station_name']) ?></strong>
+        (<?= e((string) $tempPwNotice['email']) ?>). It is shown only once:
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:6px;">
+        <span class="bplo-temp-pass-code" style="margin-top:0;"><?= e((string) $tempPwNotice['password']) ?></span>
+        <button
+          type="button"
+          class="bplo-btn-sm"
+          onclick="copyStationTempPw(this, '<?= e((string) $tempPwNotice['password']) ?>')"
+        >Copy Password</button>
+      </div>
+    </div>
+  <?php endif; ?>
+
+  <!-- Top Station Summary Banner & Quick Badges (directly on workspace canvas) -->
+  <section class="bplo-station-hero" aria-label="Station Summary Banner">
+    <div class="bplo-station-hero-title-wrap">
+      <h1 class="bplo-station-hero-title"><?= e($station['station_name']) ?></h1>
+      <div class="bplo-station-hero-badges">
+        <span class="bplo-badge <?= $isStationActive ? 'badge-active' : 'badge-inactive' ?>">
+          <?= $isStationActive ? 'Active' : 'Inactive' ?>
+        </span>
+        <span class="bplo-badge <?= $isOnboarded ? 'badge-teal' : 'badge-inactive' ?>">
+          <?= $isOnboarded ? 'Onboarded' : 'Pending' ?>
+        </span>
+        <span class="bplo-badge <?= e($opBadgeClass) ?>"><?= e($opLabel) ?></span>
+        <span class="bplo-badge <?= e($stockBadgeClass) ?>"><?= e($stockLabel) ?></span>
+      </div>
     </div>
 
-    <?php if ($account === false): ?>
-      <div class="bplo-empty-state">No station account record found for this station.</div>
-    <?php else: ?>
-      <!-- Section 1: Station Information -->
-      <div class="bplo-card" style="margin-top:20px;">
-        <div class="bplo-card-header">
-          <h2 class="bplo-card-title">1. Station Information</h2>
-        </div>
-        <div class="bplo-grid-2" style="margin-top:12px;">
-          <div class="bplo-card" style="margin-bottom:0; padding:16px;">
-            <p><strong>Station Name:</strong> <?= e($station['station_name']) ?></p>
-            <p><strong>Brand:</strong> <?= e($station['brand']) ?></p>
-            <p><strong>Barangay:</strong> <?= e($station['barangay']) ?></p>
-            <p><strong>Street Address:</strong> <?= e($station['address']) ?></p>
-            <p><strong>Along Highway:</strong> <?= !empty($station['address']) && stripos($station['address'], 'highway') !== false ? 'Yes' : 'No' ?></p>
-            <p><strong>Contact Number:</strong> <?= e($station['contact_number']) ?></p>
-            <p><strong>Operator:</strong> <?= e($account['manager_name']) ?></p>
-            <p><strong>BPLO Permit No.:</strong> <?= e($station['permit_number']) ?></p>
-            <p><strong>Registration Date:</strong> <?= e(date('M j, Y', strtotime($station['created_at']))) ?></p>
-            <p><strong>Account Status:</strong>
-              <span class="bplo-badge <?= (int) $station['is_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
-                <?= (int) $station['is_active'] === 1 ? 'Active' : 'Inactive' ?>
-              </span>
-            </p>
+    <div class="bplo-station-hero-sub">
+      BPLO Permit No: <?= e($station['permit_number']) ?>
+      &bull; Registered: <?= e(date('M j, Y', strtotime((string) $station['created_at']))) ?>
+      &bull; Operator: <?= e($managerDisplay) ?>
+    </div>
+  </section>
+
+  <!-- Side-by-Side Cards: Section 1 (~62%) & Section 4 (~38%) -->
+  <div class="bplo-station-top-grid">
+    <!-- Left Card: 1. Station Information -->
+    <section class="bplo-card" aria-label="Station Information">
+      <div class="bplo-card-header">
+        <h2 class="bplo-card-title">1. Station Information</h2>
+      </div>
+
+      <div class="bplo-station-info-grid">
+        <div class="bplo-station-info-item">
+          <i class="bi bi-building bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Station Name</span>
+            <span class="bplo-station-info-val"><?= e($station['station_name']) ?></span>
           </div>
-          <div class="bplo-card" style="margin-bottom:0; padding:16px;">
-            <p><strong>GPS Coordinates:</strong><br>
-              Latitude: <?= e($station['latitude'] ?? '—') ?>, Longitude: <?= e($station['longitude'] ?? '—') ?></p>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-tag bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Brand</span>
+            <span class="bplo-station-info-val"><?= e($station['brand']) ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-geo-alt bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Barangay</span>
+            <span class="bplo-station-info-val"><?= e($station['barangay']) ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-telephone bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Contact Number</span>
+            <span class="bplo-station-info-val"><?= !empty($station['contact_number']) ? e($station['contact_number']) : '—' ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-signpost-2 bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Street Address</span>
+            <span class="bplo-station-info-val"><?= e($station['address']) ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-person bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Operator</span>
+            <span class="bplo-station-info-val"><?= e($managerDisplay) ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-card-text bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">BPLO Permit No.</span>
+            <span class="bplo-station-info-val"><?= e($station['permit_number']) ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-calendar3 bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Registration Date</span>
+            <span class="bplo-station-info-val"><?= e(date('M j, Y', strtotime((string) $station['created_at']))) ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-gps-box">
+          <div class="bplo-gps-coords">
+            GPS:
             <?php if ($station['latitude'] !== null && $station['longitude'] !== null): ?>
-              <p>
-                <a class="btn btn-secondary" href="https://maps.google.com/?q=<?= e($station['latitude']) . ',' . e($station['longitude']) ?>" target="_blank">Open in Map</a>
-              </p>
-            <?php endif; ?>
-            <p><strong>Operating Hours:</strong> <?= e($station['operating_hours']) ?></p>
-            <p><strong>Operating Status:</strong> <?= ucfirst(e($station['operating_status'])) ?></p>
-            <p><strong>Stock Status:</strong> <?= ucfirst(str_replace('_', ' ', e($station['stock_status']))) ?></p>
-            <p><strong>Onboarding:</strong>
-              <span class="bplo-badge <?= (int) $station['onboarding_completed'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
-                <?= (int) $station['onboarding_completed'] === 1 ? 'Completed' : 'Pending' ?>
-              </span>
-            </p>
-            <?php if ($station['board_photo_path'] !== null && $station['board_photo_path'] !== ''): ?>
-              <p><strong>Price Board Photo:</strong><br>
-                <img src="<?= e($station['board_photo_path']) ?>" alt="Price board" style="max-width:260px; max-height:160px; border:1px solid var(--bplo-border); border-radius:4px;">
-              </p>
+              <?= e($station['latitude']) ?>, <?= e($station['longitude']) ?>
+            <?php else: ?>
+              Not set
             <?php endif; ?>
           </div>
+          <?php if ($station['latitude'] !== null && $station['longitude'] !== null): ?>
+            <div>
+              <a
+                class="bplo-btn-sm"
+                href="https://maps.google.com/?q=<?= e($station['latitude'] . ',' . $station['longitude']) ?>"
+                target="_blank"
+                rel="noopener noreferrer"
+              ><i class="bi bi-map" aria-hidden="true" style="margin-right:5px;"></i>Open in Map</a>
+            </div>
+          <?php endif; ?>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-sign-turn-right bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Along Highway</span>
+            <span class="bplo-station-info-val"><?= !empty($station['address']) && stripos((string) $station['address'], 'highway') !== false ? 'Yes' : 'No' ?></span>
+          </div>
+        </div>
+
+        <div class="bplo-station-info-item">
+          <i class="bi bi-clock bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-body">
+            <span class="bplo-station-info-label">Operating Hours</span>
+            <span class="bplo-station-info-val"><?= e($station['operating_hours']) ?></span>
+          </div>
         </div>
       </div>
 
-      <!-- Section 2: Current Fuel Prices -->
-      <div class="bplo-card" style="margin-top:20px;">
-        <div class="bplo-card-header">
-          <h2 class="bplo-card-title">2. Current Fuel Prices</h2>
+      <?php if ($station['board_photo_path'] !== null && $station['board_photo_path'] !== ''): ?>
+        <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--bplo-border);">
+          <div class="bplo-station-info-label" style="margin-bottom:6px;">Price Board Photo</div>
+          <img src="<?= e($station['board_photo_path']) ?>" alt="Price board" style="max-width:260px; max-height:150px; border:1px solid var(--bplo-border); border-radius:6px;">
         </div>
-        <?php if ($currentPrices === []): ?>
-          <div class="bplo-empty-state">No current fuel prices on file for this station.</div>
-        <?php else: ?>
-          <div class="bplo-table-wrap">
-            <table class="bplo-table">
-              <thead>
-                <tr>
-                  <th>Fuel Type</th>
-                  <th>Current Price</th>
-                  <th>Previous Price</th>
-                  <th>Price Change</th>
-                  <th>Effective Date</th>
-                  <th>Submitted At</th>
-                  <th>Submitted By (Manager)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <?php foreach ($currentPrices as $p): ?>
-                  <tr>
-                    <td><strong><?= e($p['name']) ?></strong> <span class="text-muted" style="font-size:0.78rem;">(<?= e($p['code']) ?>)</span></td>
-                    <td><strong><?= e(formatPeso($p['submitted_price'])) ?></strong></td>
-                    <td><?= $p['previous_price'] !== null ? e(formatPeso($p['previous_price'])) : '—' ?></td>
-                    <td><?= $p['price_delta'] !== null ? e(sprintf('%+.2f', $p['price_delta'])) : '—' ?></td>
-                    <td><?= e(date('M j, Y', strtotime($p['effective_date']))) ?></td>
-                    <td><?= e(date('M j, Y g:i A', strtotime($p['submitted_at']))) ?></td>
-                    <td><?= e($account['manager_name']) ?></td>
-                  </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
-        <?php endif; ?>
+      <?php endif; ?>
+    </section>
+
+    <!-- Right Card: 4. Station Account Information -->
+    <section class="bplo-card" aria-label="Station Account Information">
+      <div class="bplo-card-header">
+        <h2 class="bplo-card-title">4. Station Account Information</h2>
       </div>
 
-      <!-- Section 3: Fuel Price History -->
-      <div class="bplo-card" style="margin-top:20px;">
-        <div class="bplo-card-header">
-          <h2 class="bplo-card-title">3. Fuel Price History</h2>
-          <form method="get" action="" style="display:inline-flex; align-items:center; gap:8px; margin-left:auto;">
-            <input type="hidden" name="id" value="<?= (int) $stationId ?>">
-            <label class="form-label" style="margin:0; font-size:0.85rem;">Filter by fuel type</label>
-            <select name="fuel_type" class="form-control" style="width:180px; display:inline-block;" onchange="this.form.submit()">
-              <option value="" <?= $historyFuelFilter === '' ? 'selected' : '' ?>>All Fuel Types</option>
-              <?php foreach ($fuelTypes as $ft): ?>
-                <option value="<?= (int) $ft['id'] ?>" <?= $historyFuelFilter == (int) $ft['id'] ? 'selected' : '' ?>><?= e($ft['name']) ?></option>
-              <?php endforeach; ?>
-            </select>
-          </form>
-        </div>
-        <?php if ($history === []): ?>
-          <div class="bplo-empty-state">No price submission history found for this station.</div>
-        <?php else: ?>
-          <div class="bplo-table-wrap">
-            <table class="bplo-table">
-              <thead>
-                <tr>
-                  <th>Fuel Type</th>
-                  <th>Previous Price</th>
-                  <th>Submitted Price</th>
-                  <th>Price Delta</th>
-                  <th>Effective Date</th>
-                  <th>Submitted At</th>
-                  <th>Submitted By (Manager)</th>
-                  <th>Board Photo</th>
-                </tr>
-              </thead>
-              <tbody>
-                <?php foreach ($history as $h): ?>
-                  <tr>
-                    <td><strong><?= e($h['name']) ?></strong> <span class="text-muted" style="font-size:0.78rem;">(<?= e($h['code']) ?>)</span></td>
-                    <td><?= $h['previous_price'] !== null ? e(formatPeso($h['previous_price'])) : '—' ?></td>
-                    <td><strong><?= e(formatPeso($h['submitted_price'])) ?></strong></td>
-                    <td><?= $h['price_delta'] !== null ? e(sprintf('%+.2f', $h['price_delta'])) : '—' ?></td>
-                    <td><?= e(date('M j, Y', strtotime($h['effective_date']))) ?></td>
-                    <td><?= e(date('M j, Y g:i A', strtotime($h['submitted_at']))) ?></td>
-                    <td><?= e($account['manager_name']) ?></td>
-                    <td>
-                      <?php if ($h['notes'] !== null && preg_match('/\.(jpg|jpeg|png|webp)$/i', $h['notes'])): ?>
-                        <img src="<?= e($h['notes']) ?>" alt="Board photo" style="max-width:60px; max-height:40px; border:1px solid var(--bplo-border); border-radius:3px;">
-                      <?php else: ?>
-                        —
-                      <?php endif; ?>
-                    </td>
-                  </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
+      <?php if ($account === false): ?>
+        <div class="bplo-empty-state">No station account record found for this station.</div>
+      <?php else: ?>
+        <?php $mustChangePw = !empty($account['must_change_password']); ?>
+        <div class="bplo-account-list">
+          <div class="bplo-account-row">
+            <span class="bplo-account-key">Login Email:</span>
+            <span class="bplo-account-val"><?= e($account['email']) ?></span>
           </div>
-        <?php endif; ?>
-      </div>
 
-      <!-- Section 4: Station Account Information -->
-      <div class="bplo-card" style="margin-top:20px;">
-        <div class="bplo-card-header">
-          <h2 class="bplo-card-title">4. Station Account Information</h2>
-        </div>
-        <div class="bplo-grid-2" style="margin-top:12px;">
-          <div class="bplo-card" style="margin-bottom:0; padding:16px;">
-            <p><strong>Login Email:</strong> <?= e($account['email']) ?></p>
-            <p><strong>Manager Name:</strong> <?= e($account['manager_name']) ?></p>
-            <p><strong>Account Status:</strong>
-              <span class="bplo-badge <?= (int) $account['account_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
-                <?= (int) $account['account_active'] === 1 ? 'Active' : 'Inactive' ?>
-              </span>
-            </p>
-            <p><strong>Onboarding Completed:</strong>
-              <span class="bplo-badge <?= (int) $station['onboarding_completed'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
-                <?= (int) $station['onboarding_completed'] === 1 ? 'Yes' : 'No' ?>
-              </span>
-            </p>
-            <p><strong>Must Change Password:</strong>
-              <?php $mustChangePw = !empty($account['must_change_password']); ?>
-              <span class="bplo-badge <?= $mustChangePw ? 'badge-under-review' : 'badge-active' ?>">
-                <?= $mustChangePw ? 'Yes (Pending Reset)' : 'No' ?>
-              </span>
-            </p>
+          <div class="bplo-account-row">
+            <span class="bplo-account-key">Manager Name:</span>
+            <span class="bplo-account-val"><?= e($account['manager_name']) ?></span>
           </div>
-          <div class="bplo-card" style="margin-bottom:0; padding:16px;">
-            <p><strong>Account Created:</strong> <?= e(date('M j, Y g:i A', strtotime($account['created_at']))) ?></p>
-            <p><strong>Last Login:</strong>
-              <?= $account['last_login_at'] !== null ? e(date('M j, Y g:i A', strtotime($account['last_login_at']))) : 'Never' ?>
-            </p>
+
+          <div class="bplo-account-row">
+            <span class="bplo-account-key">Account Status:</span>
+            <span class="bplo-badge <?= (int) $account['account_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
+              <?= (int) $account['account_active'] === 1 ? 'Active' : 'Inactive' ?>
+            </span>
+          </div>
+
+          <div class="bplo-account-row">
+            <span class="bplo-account-key">Onboarding Completed:</span>
+            <span class="bplo-badge <?= $isOnboarded ? 'badge-active' : 'badge-inactive' ?>">
+              <?php if ($isOnboarded): ?>
+                <i class="bi bi-check-circle-fill" aria-hidden="true" style="margin-right:4px;"></i>Yes
+              <?php else: ?>
+                No
+              <?php endif; ?>
+            </span>
+          </div>
+
+          <div class="bplo-account-row">
+            <span class="bplo-account-key">Must Change Password:</span>
+            <span class="bplo-badge <?= $mustChangePw ? 'badge-under-review' : 'badge-active' ?>">
+              <?= $mustChangePw ? 'Yes (Pending Reset)' : 'No' ?>
+            </span>
+          </div>
+
+          <div class="bplo-account-row">
+            <span class="bplo-account-key">Account Created:</span>
+            <span class="bplo-account-val"><?= e(date('M j, Y g:i A', strtotime((string) $account['created_at']))) ?></span>
+          </div>
+
+          <div class="bplo-account-row">
+            <span class="bplo-account-key">Last Login:</span>
+            <span class="bplo-account-val">
+              <?= $account['last_login_at'] !== null
+                ? e(date('M j, Y g:i A', strtotime((string) $account['last_login_at'])))
+                : 'Never <span class="text-muted">(First-login pending)</span>' ?>
+            </span>
+          </div>
+
+          <div class="bplo-account-row" style="margin-top:4px;">
+            <span class="bplo-account-key">Quick actions:</span>
+            <form method="post" action="" style="display:inline; margin:0;">
+              <?= csrfField() ?>
+              <input type="hidden" name="action_reset_station_password" value="1">
+              <button
+                type="submit"
+                class="bplo-btn-sm"
+                data-confirm="<?= e('Generate a new temporary password for ' . $account['email'] . '?') ?>"
+              >Reset Temporary Password</button>
+            </form>
           </div>
         </div>
+      <?php endif; ?>
+    </section>
+  </div>
+
+  <!-- Section 2: Current Fuel Prices -->
+  <section class="bplo-card" aria-label="Current Fuel Prices">
+    <div class="bplo-card-header">
+      <h2 class="bplo-card-title">2. Current Fuel Prices</h2>
+    </div>
+
+    <?php if ($currentPrices === []): ?>
+      <div class="bplo-empty-state">No current fuel prices on file for this station.</div>
+    <?php else: ?>
+      <div style="overflow-x: auto;">
+        <table class="bplo-table-seamless">
+          <thead>
+            <tr>
+              <th style="white-space: nowrap;">Fuel Type</th>
+              <th style="white-space: nowrap;">Current Price</th>
+              <th style="white-space: nowrap;">Previous Price</th>
+              <th style="white-space: nowrap;">Price Change</th>
+              <th style="white-space: nowrap;">Effective Date</th>
+              <th style="white-space: nowrap;">Submitted At</th>
+              <th style="white-space: nowrap;">Submitted By (Manager)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($currentPrices as $p): ?>
+              <?php $delta = $formatDelta($p['price_delta']); ?>
+              <tr>
+                <td>
+                  <strong><?= e($p['name']) ?></strong>
+                  <span class="text-muted" style="font-size:0.78rem;">(<?= e($p['code']) ?>)</span>
+                </td>
+                <td><strong><?= e(formatPeso($p['submitted_price'])) ?></strong></td>
+                <td><?= $p['previous_price'] !== null ? e(formatPeso($p['previous_price'])) : '—' ?></td>
+                <td>
+                  <span style="font-weight:600; color:<?= e($delta['color']) ?>;"><?= e($delta['text']) ?></span>
+                </td>
+                <td><?= e(date('M j, Y', strtotime((string) $p['effective_date']))) ?></td>
+                <td><?= e(date('M j, Y g:i A', strtotime((string) $p['submitted_at']))) ?></td>
+                <td><?= e($managerDisplay) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
       </div>
     <?php endif; ?>
-  </div>
+  </section>
+
+  <!-- Section 3: Fuel Price History -->
+  <section class="bplo-card" aria-label="Fuel Price History">
+    <div class="bplo-card-header">
+      <h2 class="bplo-card-title">3. Fuel Price History</h2>
+      <form method="get" action="" class="bplo-filter-inline">
+        <input type="hidden" name="id" value="<?= (int) $stationId ?>">
+        <label class="form-label" for="historyFuelFilter" style="margin:0; font-size:0.84rem;">Filter by Fuel Type:</label>
+        <div class="bplo-filter-select-wrap">
+          <select id="historyFuelFilter" name="fuel_type" class="form-control" onchange="this.form.submit()">
+            <option value="" <?= $historyFuelFilter === '' ? 'selected' : '' ?>>All Fuel Types</option>
+            <?php foreach ($fuelTypes as $ft): ?>
+              <option value="<?= (int) $ft['id'] ?>" <?= $historyFuelFilter == (int) $ft['id'] ? 'selected' : '' ?>><?= e($ft['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <i class="bi bi-funnel bplo-filter-select-icon" aria-hidden="true"></i>
+        </div>
+      </form>
+    </div>
+
+    <?php if ($history === []): ?>
+      <div class="bplo-empty-state">No price submission history found for this station.</div>
+    <?php else: ?>
+      <div style="overflow-x: auto;">
+        <table class="bplo-table-seamless">
+          <thead>
+            <tr>
+              <th style="white-space: nowrap;">Fuel Type</th>
+              <th style="white-space: nowrap;">Previous Price</th>
+              <th style="white-space: nowrap;">Submitted Price</th>
+              <th style="white-space: nowrap;">Price Delta</th>
+              <th style="white-space: nowrap;">Effective Date</th>
+              <th style="white-space: nowrap;">Submitted At</th>
+              <th style="white-space: nowrap;">Submitted By (Manager)</th>
+              <th style="white-space: nowrap;">Board Photo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($history as $h): ?>
+              <?php $histDelta = $formatDelta($h['price_delta']); ?>
+              <tr>
+                <td>
+                  <strong><?= e($h['name']) ?></strong>
+                  <span class="text-muted" style="font-size:0.78rem;">(<?= e($h['code']) ?>)</span>
+                </td>
+                <td><?= $h['previous_price'] !== null ? e(formatPeso($h['previous_price'])) : '—' ?></td>
+                <td><strong><?= e(formatPeso($h['submitted_price'])) ?></strong></td>
+                <td>
+                  <span style="font-weight:600; color:<?= e($histDelta['color']) ?>;"><?= e($histDelta['text']) ?></span>
+                </td>
+                <td><?= e(date('M j, Y', strtotime((string) $h['effective_date']))) ?></td>
+                <td><?= e(date('M j, Y g:i A', strtotime((string) $h['submitted_at']))) ?></td>
+                <td><?= e($managerDisplay) ?></td>
+                <td>
+                  <?php if ($h['notes'] !== null && preg_match('/\.(jpg|jpeg|png|webp)$/i', (string) $h['notes'])): ?>
+                    <img src="<?= e($h['notes']) ?>" alt="Board photo" style="max-width:60px; max-height:40px; border:1px solid var(--bplo-border); border-radius:4px;">
+                  <?php else: ?>
+                    —
+                  <?php endif; ?>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+
+  <script>
+    function copyStationTempPw(btn, text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          var orig = btn.textContent;
+          btn.textContent = 'Copied!';
+          setTimeout(function () { btn.textContent = orig; }, 1400);
+        });
+      }
+    }
+  </script>
 <?php require __DIR__ . '/_layout_bottom.php'; ?>

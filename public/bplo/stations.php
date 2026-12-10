@@ -119,42 +119,47 @@ require __DIR__ . '/_layout_top.php';
     <?php if ($stations === []): ?>
       <div class="bplo-empty-state">No stations match the current filters.</div>
     <?php else: ?>
-      <div class="table-responsive" style="overflow-x: auto;">
-        <table class="bplo-table">
+      <div class="table-responsive">
+        <table class="bplo-table" style="table-layout: fixed; width: 100%; word-break: break-word;">
+          <colgroup>
+            <col style="width: 19%;">
+            <col style="width: 22%;">
+            <col style="width: 12%;">
+            <col style="width: 17%;">
+            <col style="width: 11%;">
+            <col style="width: 10%;">
+            <col style="width: 9%;">
+          </colgroup>
           <thead>
             <tr>
-              <th>Station</th>
-              <th>Brand</th>
-              <th>Barangay &amp; Address</th>
-              <th>Contact Number</th>
-              <th>Operator</th>
-              <th>Offered Fuel Types</th>
-              <th>Account Status</th>
-              <th>Onboarding</th>
-              <th style="width:160px;">Action</th>
+              <th style="width:19%;">Station</th>
+              <th style="width:22%;">Barangay &amp; Address</th>
+              <th style="width:12%;">Contact Number</th>
+              <th style="width:17%;">Offered Fuel Types</th>
+              <th style="width:11%; white-space: nowrap;">Account Status</th>
+              <th style="width:10%; white-space: nowrap;">Onboarding</th>
+              <th style="width:9%; white-space: nowrap; padding-right: 18px;">Action</th>
             </tr>
           </thead>
           <tbody>
             <?php foreach ($stations as $s): ?>
               <tr>
                 <td><strong><?= e($s['station_name']) ?></strong></td>
-                <td><?= e($s['brand']) ?></td>
                 <td><?= e($s['barangay']) ?>, <?= e($s['address']) ?></td>
                 <td><?= e($s['contact_number']) ?></td>
-                <td><?= e($s['manager_name'] ?? '—') ?></td>
                 <td><?= e($s['fuel_types'] ?? '—') ?></td>
-                <td>
+                <td style="white-space: nowrap;">
                   <span class="bplo-badge <?= (int) $s['is_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
                     <?= (int) $s['is_active'] === 1 ? 'Active' : 'Inactive' ?>
                   </span>
                 </td>
-                <td>
+                <td style="white-space: nowrap;">
                   <span class="bplo-badge <?= (int) $s['onboarding_completed'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
                     <?= (int) $s['onboarding_completed'] === 1 ? 'Onboarded' : 'Pending' ?>
                   </span>
                 </td>
-                <td>
-                  <a class="btn btn-secondary" href="<?= e(BASE_URL . '/bplo/station-profile.php?id=' . (int) $s['id']) ?>">View Station Profile</a>
+                <td style="white-space: nowrap; padding-right: 18px;">
+                  <a class="btn btn-secondary" href="<?= e(BASE_URL . '/bplo/station-profile.php?id=' . (int) $s['id']) ?>">View Station</a>
                 </td>
               </tr>
             <?php endforeach; ?>

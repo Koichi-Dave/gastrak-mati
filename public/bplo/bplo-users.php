@@ -427,15 +427,15 @@ require __DIR__ . '/_layout_top.php';
     <div class="bplo-table-wrap">
       <table class="bplo-table">
         <thead>
-          <tr>
-            <th>Full Name</th>
-            <th>Email</th>
-            <th>Status</th>
-            <th>Password Gate</th>
-            <th>Lockout Status</th>
-            <th>Last Login</th>
-            <th>Governance Actions</th>
-          </tr>
+            <tr>
+              <th style="width:16%; white-space: nowrap;">Full Name</th>
+              <th style="width:20%; white-space: nowrap;">Email</th>
+              <th style="width:9%; white-space: nowrap;">Status</th>
+              <th style="width:11%; white-space: nowrap;">Password Gate</th>
+              <th style="width:11%; white-space: nowrap;">Lockout Status</th>
+              <th style="width:14%; white-space: nowrap;">Last Login</th>
+              <th style="width:19%; white-space: nowrap; padding-right: 20px;">Governance Actions</th>
+            </tr>
         </thead>
         <tbody>
           <?php foreach ($bploUsersList as $row): ?>
@@ -457,20 +457,20 @@ require __DIR__ . '/_layout_top.php';
                   <span class="bplo-badge badge-submitted" style="margin-left:6px;">You</span>
                 <?php endif; ?>
               </td>
-              <td><?= e((string) $row['email']) ?></td>
-              <td>
+              <td style="word-break: break-word;"><?= e((string) $row['email']) ?></td>
+              <td style="white-space: nowrap;">
                 <span class="bplo-badge <?= $rowActive ? 'badge-active' : 'badge-inactive' ?>">
                   <?= $rowActive ? 'Active' : 'Deactivated' ?>
                 </span>
               </td>
-              <td>
+              <td style="white-space: nowrap;">
                 <?php if ($mustChange): ?>
                   <span class="bplo-badge badge-under-review">Must Change Password</span>
                 <?php else: ?>
                   <span class="bplo-badge badge-updated">Cleared</span>
                 <?php endif; ?>
               </td>
-              <td>
+              <td style="white-space: nowrap;">
                 <?php if ($isLockedNow): ?>
                   <span class="bplo-badge badge-outdated">
                     Locked until <?= e(date('M j, g:i A', strtotime((string) $lockedUntil))) ?>
@@ -486,7 +486,7 @@ require __DIR__ . '/_layout_top.php';
               <td style="white-space:nowrap;">
                 <?= !empty($lastLogin) ? e(date('M j, Y g:i A', strtotime((string) $lastLogin))) : 'Never' ?>
               </td>
-              <td>
+              <td style="padding-right: 20px;">
                 <div class="bplo-inline-actions">
                   <?php if (!$isSelf && !$isLastActive): ?>
                     <form method="post" action="" style="display:inline;">
@@ -497,6 +497,7 @@ require __DIR__ . '/_layout_top.php';
                         type="submit"
                         class="bplo-btn-sm <?= $rowActive ? 'bplo-btn-sm-danger' : 'bplo-btn-sm-success' ?>"
                         data-confirm="<?= e(($rowActive ? 'Deactivate' : 'Reactivate') . ' account ' . $row['email'] . '?') ?>"
+                        style="white-space: nowrap;"
                       >
                         <?= $rowActive ? 'Deactivate' : 'Activate' ?>
                       </button>
@@ -516,6 +517,7 @@ require __DIR__ . '/_layout_top.php';
                         type="submit"
                         class="bplo-btn-sm bplo-btn-sm-warning"
                         data-confirm="<?= e('Clear login lockout for ' . $row['email'] . '?') ?>"
+                        style="white-space: nowrap;"
                       >
                         Clear Lockout
                       </button>
@@ -526,13 +528,14 @@ require __DIR__ . '/_layout_top.php';
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="reset_password">
                     <input type="hidden" name="user_id" value="<?= e((string) $rowId) ?>">
-                    <button
-                      type="submit"
-                      class="bplo-btn-sm"
-                      data-confirm="<?= e('Generate a new temporary password and enforce reset for ' . $row['email'] . '?') ?>"
-                    >
-                      Reset Temp Password
-                    </button>
+                      <button
+                        type="submit"
+                        class="bplo-btn-sm"
+                        data-confirm="<?= e('Generate a new temporary password and enforce reset for ' . $row['email'] . '?') ?>"
+                        style="white-space: nowrap;"
+                      >
+                        Reset Temp Password
+                      </button>
                   </form>
                 </div>
               </td>

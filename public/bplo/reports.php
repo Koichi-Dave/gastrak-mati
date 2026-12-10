@@ -1241,9 +1241,6 @@ require __DIR__ . '/_layout_top.php';
   <div class="bplo-card">
     <div class="bplo-card-header">
       <h2 class="bplo-card-title">Monitoring Reports</h2>
-      <span class="text-muted" style="font-size:0.8rem;">
-        Build, preview, and export live MariaDB compliance report snapshots.
-      </span>
     </div>
 
     <?php if ($errors !== []): ?>
@@ -1378,7 +1375,6 @@ require __DIR__ . '/_layout_top.php';
     <div class="bplo-card" style="margin-top:20px;">
       <div class="bplo-card-header">
         <h2 class="bplo-card-title">Saved Report Snapshots (<?= e((string) count($snapshots)) ?>)</h2>
-        <span class="text-muted" style="font-size:0.8rem;">Click any row to load it into Preview.</span>
       </div>
 
       <?php if ($snapshots === []): ?>
@@ -1421,15 +1417,6 @@ require __DIR__ . '/_layout_top.php';
                   <td><?= e(date('M j, Y g:i A', strtotime((string) $snap['created_at']))) ?></td>
                   <td>
                     <div class="bplo-inline-actions">
-                      <a
-                        class="bplo-btn-sm"
-                        href="<?= e(BASE_URL . '/bplo/reports.php?download_csv=' . (int) $snap['id']) ?>"
-                      >CSV</a>
-                      <a
-                        class="bplo-btn-sm"
-                        href="<?= e(BASE_URL . '/bplo/reports.php?download_pdf=' . (int) $snap['id']) ?>"
-                        target="_blank"
-                      >PDF</a>
                       <form method="post" action="" style="display:inline; margin:0;">
                         <?= csrfField() ?>
                         <input type="hidden" name="action_delete_snapshot" value="1">
