@@ -1,9 +1,9 @@
 <?php
 /**
- * Motorist Portal — Station Details Screen
- * Displays full station profile, offered fuel grades, price deltas, stock status,
- * board photo, copyable GPS, price history log, and discrepancy report CTA.
- * Scope: Developer 1
+- Motorist Portal — Station Details Screen
+- Displays full station profile, offered fuel grades, price deltas, stock status,
+- board photo, copyable GPS, price history log, and discrepancy report CTA.
+- Scope: Developer 1
  */
 
 declare(strict_types=1);
@@ -174,10 +174,6 @@ $reportCtaHref = $motorist
 
 renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet' => $hasCoords]);
 ?>
-<?php if ($hasCoords): ?>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<?php endif; ?>
 
   <main class="container">
     <?php renderMotoristFlash(); ?>
@@ -193,9 +189,11 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
           <div class="station-brand-row">
             <span class="brand-chip"><?= e($station['brand']) ?></span>
             <span class="badge <?= e($opMeta['class']) ?>"><?= e($opMeta['label']) ?></span>
-            <span class="badge <?= e($overallStockMeta['class']) ?>">Overall: <?= e($overallStockMeta['label']) ?></span>
+            <?php if ((string) $station['stock_status'] !== 'available'): ?>
+              <span class="badge <?= e($overallStockMeta['class']) ?>">Overall: <?= e($overallStockMeta['label']) ?></span>
+            <?php endif; ?>
             <?php if ($stationHasOutdated): ?>
-              <span class="badge badge-outdated">⚠ Outdated Listing (<?= e((string) OUTDATED_DAYS_DEFAULT) ?>+ days)</span>
+              <span class="badge badge-outdated">Outdated Listing (<?= e((string) OUTDATED_DAYS_DEFAULT) ?>+ days)</span>
             <?php endif; ?>
           </div>
           <h1 class="detail-title"><?= e($station['station_name']) ?></h1>
@@ -303,10 +301,9 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
             <tbody>
               <?php foreach ($currentFuels as $cf): ?>
                 <?php
-                  $stockMeta = stockStatusMeta((string) $cf['stock_status']);
                   $delta = formatPriceDelta($cf['price_change']);
                 ?>
-                <tr>
+                <tr class="<?= $cf['is_lowest'] ? 'row-best-value' : '' ?>">
                   <td>
                     <strong><?= e($cf['fuel_code']) ?></strong>
                     <div class="text-muted"><?= e($cf['fuel_name']) ?></div>
@@ -314,9 +311,6 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
                   <td>
                     <?php if ($cf['price'] !== null): ?>
                       <span class="table-price"><?= e(formatPeso($cf['price'])) ?>/L</span>
-                      <?php if ($cf['is_lowest']): ?>
-                        <span class="lowest-tag">LOWEST</span>
-                      <?php endif; ?>
                     <?php else: ?>
                       <span class="text-muted">Not posted</span>
                     <?php endif; ?>
@@ -326,7 +320,13 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
                     <span class="price-delta <?= e($delta['class']) ?>"><?= e($delta['text']) ?></span>
                   </td>
                   <td>
-                    <span class="badge <?= e($stockMeta['class']) ?>"><?= e($stockMeta['label']) ?></span>
+                    <?php if ((string) $cf['stock_status'] === 'out_of_stock'): ?>
+                      <span class="badge badge-danger">Out of Stock</span>
+                    <?php elseif ((string) $cf['stock_status'] === 'low'): ?>
+                      <span class="badge badge-warning">Low Stock</span>
+                    <?php else: ?>
+                      <span class="text-muted">—</span>
+                    <?php endif; ?>
                   </td>
                   <td>
                     <?php if ($cf['effective_at'] !== null): ?>
@@ -383,7 +383,6 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
     <!-- Recent Price History Log -->
     <section class="card">
       <h2 class="card-title">Recent Fuel Price History</h2>
-      <p class="text-muted">Chronological log of price postings from <code>fuel_prices</code>.</p>
 
       <?php if (empty($priceHistory)): ?>
         <p class="text-muted">No historical price entries recorded yet.</p>
@@ -464,8 +463,16 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
+
+      const popupNode = document.createElement('div');
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = <?= json_encode((string) $station['station_name']) ?>;
+      popupNode.appendChild(titleEl);
+      popupNode.appendChild(document.createElement('br'));
+      popupNode.appendChild(document.createTextNode(<?= json_encode((string) $station['address']) ?>));
+
       L.marker([lat, lng]).addTo(map)
-        .bindPopup(<?= json_encode('<strong>' . e($station['station_name']) . '</strong><br>' . e($station['address']), JSON_HEX_TAG | JSON_HEX_AMP) ?>)
+        .bindPopup(popupNode)
         .openPopup();
     } else if (mapEl) {
       mapEl.innerHTML = '<div class="map-offline-fallback">Map preview unavailable offline. Use the GPS coordinates above.</div>';
