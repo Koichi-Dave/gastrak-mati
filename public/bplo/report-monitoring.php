@@ -108,7 +108,6 @@ require __DIR__ . '/_layout_top.php';
 ?>
   <div class="bplo-card">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Report Monitoring</h2>
     </div>
 
     <!-- KPI Cards -->

@@ -34,4 +34,4 @@ if (!empty($_SESSION['bplo_user']) && is_array($_SESSION['bplo_user'])) {
 unset($_SESSION['must_change_password']);
 logoutPortalSession('bplo_user');
 
-redirect(BASE_URL . '/bplo/login.php');
+redirect(BASE_URL . '/login.php?role=bplo&logged_out=1');

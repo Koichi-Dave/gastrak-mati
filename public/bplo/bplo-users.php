@@ -367,11 +367,6 @@ require __DIR__ . '/_layout_top.php';
     <span class="bplo-badge badge-active">Full Administrator Privileges</span>
   </div>
 
-  <p class="text-muted" style="margin-top:0;">
-    Every BPLO account holds full Administrator access. A random alphanumeric temporary password
-    (&ge; 8 characters) is generated automatically and must be changed on first sign-in.
-  </p>
-
   <form method="post" action="">
     <?= csrfField() ?>
     <input type="hidden" name="action" value="create">
@@ -418,7 +413,6 @@ require __DIR__ . '/_layout_top.php';
 <section class="bplo-card">
   <div class="bplo-card-header">
     <h2 class="bplo-card-title">BPLO Administrator Accounts (<?= e((string) count($bploUsersList)) ?>)</h2>
-    <span class="text-muted"><?= e((string) $activeCount) ?> Active &middot; Account deletion disabled (audit preservation)</span>
   </div>
 
   <?php if ($bploUsersList === []): ?>

@@ -129,11 +129,6 @@ require __DIR__ . '/_layout_top.php';
 ?>
   <div class="bplo-card">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Current Fuel Prices</h2>
-        <span class="text-muted" style="font-size:0.8rem;">
-          Latest Submitted Price per station &amp; fuel type — never BPLO-verified pump prices.
-          Outdated threshold: &plusmn;<?= e($outdatedDays) ?> days.
-        </span>
       </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px; flex-wrap:wrap;">

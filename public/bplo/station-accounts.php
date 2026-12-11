@@ -124,7 +124,6 @@ require __DIR__ . '/_layout_top.php';
 ?>
   <div class="bplo-card">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Station Account Management</h2>
     </div>
 
     <?php if ($errors !== []): ?>
@@ -157,7 +156,7 @@ require __DIR__ . '/_layout_top.php';
                 <th style="width:16%; white-space: nowrap;">Manager</th>
                 <th style="width:22%; white-space: nowrap;">Email</th>
                 <th style="width:10%; white-space: nowrap;">Onboarding</th>
-                <th style="width:12%; white-space: nowrap;">Account Status</th>
+                <th style="width:12%; white-space: nowrap;">Status</th>
                 <th style="width:12%; white-space: nowrap;">Action</th>
               </tr>
             </thead>

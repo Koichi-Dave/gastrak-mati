@@ -414,7 +414,7 @@ require __DIR__ . '/_layout_top.php';
         <!-- Card 1: 1. Report Information & 2. Motorist Description -->
         <section class="bplo-card" aria-label="Report Information and Motorist Description">
           <div class="bplo-card-header">
-            <h2 class="bplo-card-title">1. Report Information</h2>
+            <h2 class="bplo-card-title">Report Information</h2>
           </div>
 
           <div class="bplo-case-meta-grid">
@@ -445,7 +445,7 @@ require __DIR__ . '/_layout_top.php';
           </div>
 
           <div class="bplo-case-callout">
-            <h3 class="bplo-case-callout-title">2. Motorist Description</h3>
+            <h3 class="bplo-case-callout-title">Motorist Description</h3>
             <p class="bplo-case-callout-body"><?= e($report['description']) ?></p>
           </div>
         </section>
@@ -458,7 +458,7 @@ require __DIR__ . '/_layout_top.php';
 
           <div class="bplo-case-split">
             <div>
-              <h3 class="bplo-case-subhead">3. Submitted Evidence</h3>
+              <h3 class="bplo-case-subhead">Submitted Evidence</h3>
               <div class="bplo-case-evidence-box">
                 <?php if ($report['evidence_path'] !== null && $report['evidence_path'] !== '' && preg_match('/\.(jpg|jpeg|png|webp)$/i', $report['evidence_path'])): ?>
                   <img src="<?= e($report['evidence_path']) ?>" alt="Submitted evidence">
@@ -469,7 +469,7 @@ require __DIR__ . '/_layout_top.php';
             </div>
 
             <div>
-              <h3 class="bplo-case-subhead">4. Initial Review Findings</h3>
+              <h3 class="bplo-case-subhead">Initial Review Findings</h3>
               <div class="bplo-findings-list">
                 <div class="bplo-finding-row">
                   <span class="bplo-finding-label">Price Variance</span>
@@ -505,7 +505,7 @@ require __DIR__ . '/_layout_top.php';
         <!-- Card 3: 5. Actions Taken & Status History -->
         <section class="bplo-card" aria-label="Actions Taken and Status History">
           <div class="bplo-card-header">
-            <h2 class="bplo-card-title">5. Actions Taken &amp; Status History</h2>
+            <h2 class="bplo-card-title">Actions Taken &amp; Status History</h2>
             <span class="text-muted" style="font-size:0.78rem;">Station-only alerts (motorist identity hidden)</span>
           </div>
 
@@ -642,7 +642,7 @@ require __DIR__ . '/_layout_top.php';
         <!-- Card 5: 6. DOE Referral Information -->
         <section class="bplo-card">
           <div class="bplo-card-header">
-            <h2 class="bplo-card-title">6. DOE Referral Information</h2>
+            <h2 class="bplo-card-title">DOE Referral Information</h2>
           </div>
 
           <div class="bplo-findings-list">
@@ -693,10 +693,6 @@ require __DIR__ . '/_layout_top.php';
   <?php else: ?>
     <div class="bplo-card">
       <div class="bplo-card-header">
-        <h2 class="bplo-card-title">Discrepancy Reports</h2>
-        <span class="text-muted" style="font-size:0.8rem;">
-          Reports originate from the Public Motorist Portal. BPLO receives, reviews, and case-manages each submission.
-        </span>
       </div>
 
       <!-- ============ LIST VIEW ============ -->

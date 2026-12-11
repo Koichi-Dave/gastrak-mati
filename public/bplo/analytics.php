@@ -183,10 +183,6 @@ require __DIR__ . '/_layout_top.php';
 ?>
   <div class="bplo-card">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Price Analytics</h2>
-      <span class="text-muted" style="font-size:0.8rem;">
-        Read-only analytics. Prices are Latest Submitted Price — never BPLO-verified pump prices.
-      </span>
     </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px; flex-wrap:wrap;">

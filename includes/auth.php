@@ -195,7 +195,7 @@ function requireBplo(bool $allowPasswordGate = false): array
     initSession();
 
     if (empty($_SESSION['bplo_user'])) {
-        redirect(BASE_URL . '/bplo/login.php');
+        redirect(BASE_URL . '/login.php?role=bplo');
     }
 
     $user = $_SESSION['bplo_user'];
@@ -214,7 +214,7 @@ function requireStation(bool $allowOnboarding = false, bool $allowPasswordChange
     initSession();
 
     if (empty($_SESSION['station_user'])) {
-        redirect(BASE_URL . '/station/login.php');
+        redirect(BASE_URL . '/login.php?role=station');
     }
 
     $stationUser = $_SESSION['station_user'];

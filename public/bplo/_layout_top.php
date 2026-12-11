@@ -44,55 +44,54 @@ $navGroups = [
     [
         'label' => 'Overview',
         'items' => [
-            ['keys' => ['dashboard', 'index', 'index.php'], 'label' => 'Dashboard', 'href' => 'index.php', 'icon' => 'bi-grid-1x2'],
+            ['keys' => ['dashboard', 'index', 'index.php'], 'label' => 'Dashboard', 'href' => 'index.php'],
         ],
     ],
     [
         'label' => 'Stations',
         'items' => [
-            ['keys' => ['stations', 'stations.php', 'station-profile', 'station-profile.php'], 'label' => 'Station Records', 'href' => 'stations.php', 'icon' => 'bi-buildings'],
-            ['keys' => ['station-accounts', 'station-accounts.php'], 'label' => 'Station Accounts', 'href' => 'station-accounts.php', 'icon' => 'bi-person-gear'],
+            ['keys' => ['stations', 'stations.php', 'station-profile', 'station-profile.php'], 'label' => 'Station Records', 'href' => 'stations.php'],
+            ['keys' => ['station-accounts', 'station-accounts.php'], 'label' => 'Station Accounts', 'href' => 'station-accounts.php'],
         ],
     ],
     [
         'label' => 'Price Monitoring',
         'items' => [
-            ['keys' => ['prices-current', 'prices-current.php'], 'label' => 'Current Fuel Prices', 'href' => 'prices-current.php', 'icon' => 'bi-fuel-pump'],
-            ['keys' => ['prices-history', 'prices-history.php'], 'label' => 'Price Submission History', 'href' => 'prices-history.php', 'icon' => 'bi-clock-history'],
+            ['keys' => ['prices-current', 'prices-current.php'], 'label' => 'Current Fuel Prices', 'href' => 'prices-current.php'],
+            ['keys' => ['prices-history', 'prices-history.php'], 'label' => 'Price Submission History', 'href' => 'prices-history.php'],
         ],
     ],
     [
         'label' => 'Analytics & Forecasting',
         'items' => [
-            ['keys' => ['analytics', 'analytics.php'], 'label' => 'Price Analytics', 'href' => 'analytics.php', 'icon' => 'bi-bar-chart-line'],
-            ['keys' => ['forecasting', 'forecasting.php'], 'label' => 'Price Forecasting', 'href' => 'forecasting.php', 'icon' => 'bi-graph-up-arrow'],
+            ['keys' => ['analytics', 'analytics.php'], 'label' => 'Price Analytics', 'href' => 'analytics.php'],
+            ['keys' => ['forecasting', 'forecasting.php'], 'label' => 'Price Forecasting', 'href' => 'forecasting.php'],
         ],
     ],
     [
         'label' => 'Discrepancy Reports',
         'items' => [
-            [
-                'keys'  => ['discrepancies', 'discrepancies.php'],
-                'label' => 'Discrepancy Records',
-                'href'  => 'discrepancies.php',
-                'icon'  => 'bi-exclamation-octagon',
-                'count' => $pendingDiscrepanciesBadge,
-            ],
-            ['keys' => ['report-monitoring', 'report-monitoring.php'], 'label' => 'Report Monitoring', 'href' => 'report-monitoring.php', 'icon' => 'bi-clipboard-data'],
+                [
+                    'keys'  => ['discrepancies', 'discrepancies.php'],
+                    'label' => 'Discrepancy Records',
+                    'href'  => 'discrepancies.php',
+                    'count' => $pendingDiscrepanciesBadge,
+                ],
+                ['keys' => ['report-monitoring', 'report-monitoring.php'], 'label' => 'Report Monitoring', 'href' => 'report-monitoring.php'],
         ],
     ],
     [
         'label' => 'Reports',
         'items' => [
-            ['keys' => ['reports', 'reports.php'], 'label' => 'Monitoring Reports', 'href' => 'reports.php', 'icon' => 'bi-file-earmark-text'],
+            ['keys' => ['reports', 'reports.php'], 'label' => 'Monitoring Reports', 'href' => 'reports.php'],
         ],
     ],
     [
         'label' => 'Administration',
         'items' => [
-            ['keys' => ['bplo-users', 'bplo-users.php', 'users', 'users.php'], 'label' => 'BPLO User Accounts', 'href' => 'bplo-users.php', 'icon' => 'bi-people'],
-            ['keys' => ['announcements', 'announcements.php'], 'label' => 'Station Announcements', 'href' => 'announcements.php', 'icon' => 'bi-megaphone'],
-            ['keys' => ['activity-logs', 'activity-logs.php'], 'label' => 'Activity Logs', 'href' => 'activity-logs.php', 'icon' => 'bi-journal-text'],
+            ['keys' => ['bplo-users', 'bplo-users.php', 'users', 'users.php'], 'label' => 'BPLO User Accounts', 'href' => 'bplo-users.php'],
+            ['keys' => ['announcements', 'announcements.php'], 'label' => 'Station Announcements', 'href' => 'announcements.php'],
+            ['keys' => ['activity-logs', 'activity-logs.php'], 'label' => 'Activity Logs', 'href' => 'activity-logs.php'],
         ],
     ],
 ];
@@ -150,9 +149,6 @@ if ($flash !== null) {
                     <?= $isActive ? 'aria-current="page"' : '' ?>
                   >
                     <span class="bplo-nav-text">
-                      <?php if (!empty($item['icon'])): ?>
-                        <i class="bi <?= e($item['icon']) ?>" aria-hidden="true"></i>
-                      <?php endif; ?>
                       <span><?= e($item['label']) ?></span>
                     </span>
                     <?php if ($itemCount > 0): ?>

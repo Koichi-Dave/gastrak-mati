@@ -10,6 +10,8 @@ const GASTRAK_COOKIE_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const GASTRAK_COOKIE_PREF_FUEL = 'gastrak_pref_fuel';
 const GASTRAK_COOKIE_PREF_BARANGAY = 'gastrak_pref_barangay';
 const GASTRAK_COOKIE_LAST_PORTAL = 'gastrak_last_portal';
+const GASTRAK_COOKIE_REMEMBER_EMAIL = 'gastrak_remember_email';
+const GASTRAK_COOKIE_REMEMBER_ROLE = 'gastrak_remember_role';
 
 /**
  * Set or clear a cookie with HttpOnly, SameSite=Lax, and conditional Secure flag.
@@ -112,4 +114,49 @@ function getLastPortalHint(): ?string
 
     $normalized = strtolower(trim($raw));
     return in_array($normalized, ['motorist', 'station', 'bplo'], true) ? $normalized : null;
+}
+
+/**
+ * Store or clear remembered unified-login role and email (never stores passwords).
+ */
+function setRememberedLogin(bool $remember, string $role, string $email): void
+{
+    $normalizedRole = strtolower(trim($role));
+    if (!$remember || !in_array($normalizedRole, ['bplo', 'station'], true)) {
+        setSecurePreferenceCookie(GASTRAK_COOKIE_REMEMBER_ROLE, '');
+        setSecurePreferenceCookie(GASTRAK_COOKIE_REMEMBER_EMAIL, '');
+        return;
+    }
+
+    $cleanEmail = trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $email));
+    if ($cleanEmail === '') {
+        setSecurePreferenceCookie(GASTRAK_COOKIE_REMEMBER_ROLE, '');
+        setSecurePreferenceCookie(GASTRAK_COOKIE_REMEMBER_EMAIL, '');
+        return;
+    }
+
+    setSecurePreferenceCookie(GASTRAK_COOKIE_REMEMBER_ROLE, $normalizedRole);
+    setSecurePreferenceCookie(GASTRAK_COOKIE_REMEMBER_EMAIL, substr($cleanEmail, 0, 150));
+}
+
+/**
+ * Retrieve remembered unified-login role and email from cookies.
+ *
+ * @return array{role: string|null, email: string|null}
+ */
+function getRememberedLogin(): array
+{
+    $rawRole = $_COOKIE[GASTRAK_COOKIE_REMEMBER_ROLE] ?? '';
+    $role = is_string($rawRole) ? strtolower(trim($rawRole)) : '';
+    $validRole = in_array($role, ['bplo', 'station'], true) ? $role : null;
+
+    $rawEmail = $_COOKIE[GASTRAK_COOKIE_REMEMBER_EMAIL] ?? '';
+    $email = is_string($rawEmail) ? trim($rawEmail) : '';
+    $validEmail = ($email !== '' && strlen($email) <= 150) ? $email : null;
+
+    if ($validRole === null || $validEmail === null) {
+        return ['role' => null, 'email' => null];
+    }
+
+    return ['role' => $validRole, 'email' => $validEmail];
 }

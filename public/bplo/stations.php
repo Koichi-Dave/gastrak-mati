@@ -86,7 +86,6 @@ require __DIR__ . '/_layout_top.php';
 ?>
   <div class="bplo-card">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Station Records</h2>
     </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px;">
@@ -120,45 +119,36 @@ require __DIR__ . '/_layout_top.php';
       <div class="bplo-empty-state">No stations match the current filters.</div>
     <?php else: ?>
       <div class="table-responsive">
-        <table class="bplo-table" style="table-layout: fixed; width: 100%; word-break: break-word;">
-          <colgroup>
-            <col style="width: 19%;">
-            <col style="width: 22%;">
-            <col style="width: 12%;">
-            <col style="width: 17%;">
-            <col style="width: 11%;">
-            <col style="width: 10%;">
-            <col style="width: 9%;">
-          </colgroup>
+        <table class="bplo-table" style="table-layout: auto; width: 100%; word-break: break-word;">
           <thead>
             <tr>
-              <th style="width:19%;">Station</th>
-              <th style="width:22%;">Barangay &amp; Address</th>
-              <th style="width:12%;">Contact Number</th>
-              <th style="width:17%;">Offered Fuel Types</th>
-              <th style="width:11%; white-space: nowrap;">Account Status</th>
-              <th style="width:10%; white-space: nowrap;">Onboarding</th>
-              <th style="width:9%; white-space: nowrap; padding-right: 18px;">Action</th>
+              <th style="width:18%; padding: 16px 14px 16px 20px; vertical-align: middle;">Station</th>
+              <th style="width:21%; padding: 16px 14px; vertical-align: middle;">Barangay &amp; Address</th>
+              <th style="width:13%; padding: 16px 14px; vertical-align: middle; white-space: nowrap;">Contact Number</th>
+              <th style="width:16%; padding: 16px 14px; vertical-align: middle;">Offered Fuel Types</th>
+              <th style="width:9%; padding: 16px 14px; vertical-align: middle; white-space: nowrap;">Status</th>
+              <th style="width:11%; padding: 16px 14px; vertical-align: middle; white-space: nowrap;">Onboarding</th>
+              <th style="width:9%; padding: 16px 20px 16px 14px; vertical-align: middle; white-space: nowrap; text-align: right;">Action</th>
             </tr>
           </thead>
           <tbody>
             <?php foreach ($stations as $s): ?>
-              <tr>
-                <td><strong><?= e($s['station_name']) ?></strong></td>
-                <td><?= e($s['barangay']) ?>, <?= e($s['address']) ?></td>
-                <td><?= e($s['contact_number']) ?></td>
-                <td><?= e($s['fuel_types'] ?? '—') ?></td>
-                <td style="white-space: nowrap;">
+              <tr style="vertical-align: middle;">
+                <td style="padding: 16px 14px 16px 20px; vertical-align: middle;"><strong><?= e($s['station_name']) ?></strong></td>
+                <td style="padding: 16px 14px; vertical-align: middle;"><?= e($s['barangay']) ?>, <?= e($s['address']) ?></td>
+                <td style="padding: 16px 14px; vertical-align: middle; white-space: nowrap;"><?= e($s['contact_number']) ?></td>
+                <td style="padding: 16px 14px; vertical-align: middle;"><?= e($s['fuel_types'] ?? '—') ?></td>
+                <td style="padding: 16px 14px; vertical-align: middle; white-space: nowrap;">
                   <span class="bplo-badge <?= (int) $s['is_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
                     <?= (int) $s['is_active'] === 1 ? 'Active' : 'Inactive' ?>
                   </span>
                 </td>
-                <td style="white-space: nowrap;">
+                <td style="padding: 16px 14px; vertical-align: middle; white-space: nowrap;">
                   <span class="bplo-badge <?= (int) $s['onboarding_completed'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
                     <?= (int) $s['onboarding_completed'] === 1 ? 'Onboarded' : 'Pending' ?>
                   </span>
                 </td>
-                <td style="white-space: nowrap; padding-right: 18px;">
+                <td style="padding: 16px 20px 16px 14px; vertical-align: middle; white-space: nowrap; text-align: right;">
                   <a class="btn btn-secondary" href="<?= e(BASE_URL . '/bplo/station-profile.php?id=' . (int) $s['id']) ?>">View Station</a>
                 </td>
               </tr>

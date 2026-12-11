@@ -79,10 +79,6 @@ require __DIR__ . '/_layout_top.php';
 ?>
   <div class="bplo-card">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">Price Submission History</h2>
-      <span class="text-muted" style="font-size:0.8rem;">
-        Append-only log of fuel price submissions. Records are never editable or deletable from this UI.
-      </span>
     </div>
 
     <form method="get" action="" class="bplo-toolbar" style="margin-bottom:16px; gap:8px; flex-wrap:wrap;">
