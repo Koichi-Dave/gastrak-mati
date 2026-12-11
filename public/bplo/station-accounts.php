@@ -142,8 +142,8 @@ require __DIR__ . '/_layout_top.php';
 
     <div class="bplo-card" style="margin-top:20px;">
       <div class="bplo-card-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
-        <div style="min-width:0;">
-          <h2 class="bplo-card-title">Account Status Control</h2>
+        <div style="min-width:0; overflow:hidden;">
+          <h2 class="bplo-card-title" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Account Status Control</h2>
         </div>
         <button class="btn btn-primary" type="button" onclick="openGenerateAccountModal()" style="flex-shrink:0; white-space:nowrap;">+ Generate Temporary Account</button>
       </div>

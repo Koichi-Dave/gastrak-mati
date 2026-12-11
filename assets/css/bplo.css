@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap');
 
 /* Hide scrollbar on html/body while keeping scroll functional */
 html, body {
@@ -55,7 +55,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
 
 /* Enterprise Shell Layout */
 .bplo-body {
-  --bs-body-font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --bs-body-font-family: 'Google Sans', 'Product Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --bs-body-font-size: 0.925rem;
   --bs-body-color: var(--bplo-text);
   --bs-link-color: #1e4fc2;
@@ -63,7 +63,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
   --bs-link-hover-color: #1a3f8f;
   --bs-link-hover-color-rgb: 26, 63, 143;
 
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: 'Google Sans', 'Product Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
   font-size: 0.925rem;
   line-height: 1.5;
   font-weight: 400;
