@@ -26,6 +26,8 @@ $registrationStmt = $pdo->prepare(
         gs.barangay,
         gs.address,
         gs.contact_number,
+        gs.latitude,
+        gs.longitude,
         gs.onboarding_completed
      FROM station_accounts sa
      INNER JOIN gasoline_stations gs ON gs.id = sa.station_id
@@ -55,6 +57,8 @@ $values = [
     'address' => (string) $registration['address'],
     'barangay' => (string) $registration['barangay'],
     'contact_number' => (string) ($registration['contact_number'] ?? ''),
+    'latitude' => (string) ($registration['latitude'] ?? ''),
+    'longitude' => (string) ($registration['longitude'] ?? ''),
     'full_name' => (string) $registration['full_name'],
     'email' => (string) $registration['email'],
 ];
@@ -91,6 +95,28 @@ if (isPost()) {
             if (mb_strlen($values[$field]) > $limit) {
                 $errors[] = ucfirst(str_replace('_', ' ', $field)) . " must be {$limit} characters or fewer.";
             }
+        }
+
+        $coordinates = [];
+        foreach (['latitude', 'longitude'] as $coordinate) {
+            $rawCoordinate = $values[$coordinate];
+            if ($rawCoordinate === '') {
+                $errors[] = ucfirst($coordinate) . ' is required.';
+                continue;
+            }
+            if (!preg_match('/^-?\d+(?:\.\d{1,10})?$/D', $rawCoordinate)) {
+                $errors[] = ucfirst($coordinate) . ' must be a valid decimal coordinate.';
+                continue;
+            }
+
+            $coordinateValue = (float) $rawCoordinate;
+            $minimum = $coordinate === 'latitude' ? 6.60 : 125.90;
+            $maximum = $coordinate === 'latitude' ? 7.25 : 126.60;
+            if ($coordinateValue < $minimum || $coordinateValue > $maximum) {
+                $errors[] = ucfirst($coordinate) . " must be within Mati City's map range ({$minimum} to {$maximum}).";
+                continue;
+            }
+            $coordinates[$coordinate] = number_format(round($coordinateValue, 7), 7, '.', '');
         }
 
         foreach ([
@@ -170,6 +196,8 @@ if (isPost()) {
                              address = :address,
                              barangay = :barangay,
                              contact_number = :contact_number,
+                             latitude = :latitude,
+                             longitude = :longitude,
                              onboarding_completed = 1
                          WHERE id = :station_id'
                     );
@@ -178,6 +206,8 @@ if (isPost()) {
                         ':address' => $values['address'],
                         ':barangay' => $values['barangay'],
                         ':contact_number' => $values['contact_number'],
+                        ':latitude' => $coordinates['latitude'],
+                        ':longitude' => $coordinates['longitude'],
                         ':station_id' => (int) $station['station_id'],
                     ]);
 
@@ -276,7 +306,7 @@ if (isPost()) {
       <div class="station-setup-header">
         <h1 class="station-setup-title" id="station-reg-heading">Complete Station Registration</h1>
         <p class="station-setup-desc">
-          Enter the station and operator details registered with BPLO. Your information will update the station records used by both the BPLO and public portals.
+          Enter the station and operator details registered with BPLO. 
           <?php if (!empty($registration['must_change_password'])): ?>
             After registration, you will be prompted to replace your temporary password before accessing the dashboard.
           <?php endif; ?>
@@ -317,6 +347,20 @@ if (isPost()) {
               <input class="form-control" type="tel" id="contact_number" name="contact_number" maxlength="40" value="<?= e($values['contact_number']) ?>" required autocomplete="tel">
             </div>
           </div>
+          <fieldset class="profile-location-fields">
+            <legend class="form-label">Map Location <span class="text-muted"></span></legend>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="latitude">Latitude</label>
+                <input class="form-control" type="number" id="latitude" name="latitude" min="6.60" max="7.25" step="any" value="<?= e($values['latitude']) ?>" placeholder="e.g. 6.9500" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="longitude">Longitude</label>
+                <input class="form-control" type="number" id="longitude" name="longitude" min="125.90" max="126.60" step="any" value="<?= e($values['longitude']) ?>" placeholder="e.g. 126.2167" required>
+              </div>
+            </div>
+            <span class="text-muted" style="font-size: 0.78rem;">Enter the station's GPS coordinates within Mati City. Find them in Google Maps by right-clicking the station location and selecting the coordinates.</span>
+          </fieldset>
         </div>
 
         <div class="station-setup-section">
