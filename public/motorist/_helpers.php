@@ -103,7 +103,7 @@ function formatPriceAge(?string $datetime): string
 function formatPriceDelta(float|int|string|null $priceChange): array
 {
     if ($priceChange === null || $priceChange === '') {
-        return ['text' => 'No change', 'class' => 'delta-flat'];
+        return ['text' => '', 'class' => 'delta-flat'];
     }
 
     $val = (float) $priceChange;
@@ -119,7 +119,7 @@ function formatPriceDelta(float|int|string|null $priceChange): array
             'class' => 'delta-down',
         ];
     }
-    return ['text' => '₱0.00', 'class' => 'delta-flat'];
+    return ['text' => '', 'class' => 'delta-flat'];
 }
 
 function operatingStatusMeta(string $status): array
@@ -302,9 +302,9 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
   <title><?= e($pageTitle) ?> — <?= e(APP_NAME) ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css?v=11">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css?v=38">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css?v=45">
   <?php if ($withLeaflet): ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -324,13 +324,23 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
 
       <nav class="desktop-pill-nav" aria-label="Primary Navigation">
         <a href="<?= e(BASE_URL) ?>/index.php" class="<?= $activeNav === 'prices' ? 'is-active' : '' ?>">
-          Fuel Prices
+          <svg class="nav-link-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M4 10h12M2 21h16M16 7h2l2 2v7a2 2 0 0 0 4 0v-5l-3-3"></path>
+          </svg>
+          <span>Fuel Prices</span>
         </a>
         <a href="<?= e(BASE_URL) ?>/motorist/estimator.php" class="<?= $activeNav === 'estimator' ? 'is-active' : '' ?>">
-          Fuel Calculator
+          <svg class="nav-link-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="3" width="14" height="18" rx="2"></rect>
+            <path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"></path>
+          </svg>
+          <span>Fuel Calculator</span>
         </a>
         <a href="<?= e(BASE_URL) ?>/motorist/report-submit.php" class="<?= $activeNav === 'report' ? 'is-active' : '' ?>">
-          Report Price
+          <svg class="nav-link-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 21V4m0 1s2-2 6-1 6 2 8 0v12s-2 2-6 1-6-2-8 1"></path>
+          </svg>
+          <span>Report Price</span>
         </a>
       </nav>
 

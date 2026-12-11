@@ -1,36 +1,37 @@
 :root {
-  --navy-900: #0b1324;
-  --navy-800: #0f172a;
-  --navy-700: #1e293b;
-  --navy-100: #eff6ff;
+  --navy-900: #101a30;
+  --navy-800: #101a30;
+  --navy-700: #26344c;
+  --navy-100: #edf1f7;
 
-  --accent-primary: #2563eb;
-  --accent-primary-hover: #1d4ed8;
-  --accent-emerald: #059669;
-  --accent-emerald-soft: #ecfdf5;
+  --accent-primary: #101a30;
+  --accent-primary-hover: #26344c;
+  --accent-emerald: #168b67;
+  --accent-emerald-soft: #e8f5f0;
+  --accent-yellow: #f5c928;
 
-  --bg-page: #f1f5f9;
+  --bg-page: #f4f6fa;
   --bg-card: #ffffff;
   --bg-subtle: #f8fafc;
-  --border-color: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border-color: #e3e8ef;
+  --border-strong: #cbd3df;
 
-  --text-main: #1e293b;
-  --text-muted: #475569;
+  --text-main: #101a30;
+  --text-muted: #687386;
 
-  --success-bg: #ecfdf5;
-  --success-text: #047857;
-  --warning-bg: #fffbeb;
-  --warning-text: #b45309;
+  --success-bg: #e8f5f0;
+  --success-text: #168b67;
+  --warning-bg: #fff8dc;
+  --warning-text: #8a6800;
   --danger-bg: #fef2f2;
   --danger-text: #b91c1c;
-  --info-bg: #eff6ff;
-  --info-text: #1d4ed8;
+  --info-bg: #edf1f7;
+  --info-text: #26344c;
 
-  --radius: 10px;
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.12);
-  --font-sans: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --radius: 14px;
+  --shadow-sm: 0 2px 8px rgba(16, 26, 48, 0.06);
+  --shadow-md: 0 12px 30px rgba(16, 26, 48, 0.12);
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 html {
@@ -55,9 +56,6 @@ body {
   line-height: 1.5;
   color: var(--text-main);
   background-color: var(--bg-page);
-  background-image:
-    radial-gradient(circle at 85% 0%, rgba(37, 99, 235, 0.06) 0%, transparent 45%),
-    radial-gradient(circle at 10% 100%, rgba(5, 150, 105, 0.05) 0%, transparent 40%);
 }
 
 main.container {
@@ -2193,7 +2191,7 @@ body.map-fullscreen-open .public-footer {
   }
 
   body {
-    padding-bottom: 64px;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-bottom-nav {
@@ -2629,4 +2627,618 @@ body.map-fullscreen-open .public-footer {
 .portal-auth-card .btn-portal-primary,
 .portal-auth-card .btn-portal-outline {
   font-size: 13px;
+}
+
+body {
+  background-image: none;
+  font-size: 14px;
+}
+
+main.container {
+  margin-top: 20px;
+  margin-bottom: 32px;
+}
+
+.topbar {
+  border-bottom-color: #e8ebf0;
+  box-shadow: 0 2px 10px rgba(16, 26, 48, 0.045);
+}
+
+.topbar-inner {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 14px;
+}
+
+.topbar-left {
+  justify-self: start;
+}
+
+.desktop-pill-nav {
+  justify-self: center;
+}
+
+.topbar-right {
+  justify-self: end;
+}
+
+.brand-mark {
+  border-radius: 12px;
+  border: 1px solid #eef0f4;
+}
+
+.brand-mark img {
+  object-fit: contain;
+  transform: none;
+}
+
+.desktop-pill-nav {
+  background: #f4f6fa;
+  border-color: #edf0f5;
+  border-radius: 14px;
+}
+
+.desktop-pill-nav a {
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+.nav-link-icon {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+}
+
+.desktop-pill-nav a.is-active {
+  background: var(--navy-800);
+  color: var(--accent-yellow);
+  box-shadow: none;
+}
+
+.btn-signin-pill {
+  border-radius: 12px;
+  background: var(--navy-800);
+  font-size: 13.5px;
+}
+
+.btn-signin-pill:hover,
+.btn-signin-pill.is-active {
+  background: #26344c;
+  color: var(--accent-yellow);
+}
+
+.public-hero {
+  background: var(--navy-900);
+  background-image:
+    linear-gradient(90deg, rgba(16, 26, 48, 0.94) 0%, rgba(16, 26, 48, 0.84) 56%, rgba(16, 26, 48, 0.56) 100%),
+    url("../img/station-bg.jpg");
+  background-position: center 54%;
+  background-size: cover;
+  border: 0;
+  border-left: 4px solid var(--accent-yellow);
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(16, 26, 48, 0.12);
+  padding: 18px 24px;
+}
+
+.hero-eyebrow {
+  color: var(--accent-yellow);
+  background: rgba(245, 201, 40, 0.1);
+  border-color: rgba(245, 201, 40, 0.28);
+  margin-bottom: 6px;
+  font-size: 11.5px;
+}
+
+.public-hero h1 {
+  font-size: 23px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.public-hero p {
+  color: #d7dce5;
+  font-size: 13.5px;
+}
+
+.section-title,
+.card-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--navy-900);
+}
+
+.map-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.count-pill {
+  background-color: var(--accent-yellow);
+  color: var(--navy-900);
+}
+
+.station-card-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.topbar-brand {
+  font-size: 20px;
+}
+
+.benchmark-grid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.benchmark-card {
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.benchmark-card.has-lowest {
+  border-color: #c4e6d9;
+  border-top-color: var(--accent-emerald);
+  background: #f6fbf8;
+}
+
+.benchmark-card.is-selected {
+  border-color: var(--navy-800);
+  box-shadow: 0 0 0 2px rgba(245, 201, 40, 0.72);
+}
+
+.benchmark-price,
+.fuel-tile-price,
+.mfc-fuel-price {
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-card,
+.map-section,
+.station-card,
+.card {
+  border-radius: 16px;
+}
+
+.filter-card {
+  padding: 14px 18px;
+}
+
+.filter-form {
+  grid-template-columns: minmax(170px, 0.9fr) minmax(220px, 1.25fr) minmax(140px, 0.8fr) minmax(140px, 0.8fr) auto;
+  gap: 12px;
+}
+
+.filter-intro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--navy-800);
+}
+
+.filter-intro > svg {
+  flex: 0 0 auto;
+}
+
+.filter-intro span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.filter-intro strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.filter-intro small {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.filter-field .form-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.filter-search-control {
+  position: relative;
+}
+
+.filter-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  z-index: 1;
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.filter-search-control .form-control {
+  padding-left: 38px;
+}
+
+.form-control {
+  min-height: 40px;
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+
+.form-control:focus {
+  border-color: var(--navy-800);
+  box-shadow: 0 0 0 3px rgba(16, 26, 48, 0.12);
+}
+
+.btn,
+.btn-signin-pill {
+  min-height: 38px;
+  border-radius: 11px;
+  font-weight: 600;
+}
+
+.btn-primary {
+  background-color: var(--navy-800);
+  border-color: var(--navy-800);
+}
+
+.btn-primary:hover {
+  background-color: #26344c;
+  border-color: #26344c;
+}
+
+.map-section {
+  padding: 14px;
+}
+
+.map-toolbar {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.map-subtitle {
+  font-size: 12px;
+}
+
+.map-toolbar-actions .btn {
+  min-height: 36px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+}
+
+.map-wrapper {
+  border-color: #d6dce5;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(16, 26, 48, 0.07);
+  isolation: isolate;
+}
+
+.mati-map {
+  min-height: 380px;
+}
+
+.station-map-pin {
+  background-color: var(--navy-800);
+  border-color: #ffffff;
+}
+
+.station-map-pin.is-lowest-pin {
+  background-color: var(--accent-emerald);
+}
+
+.station-map-pin.is-outdated-pin {
+  background-color: #c28b00;
+}
+
+.map-wrapper #matiMap .leaflet-top.leaflet-left {
+  top: 12px;
+  right: 12px;
+  left: auto;
+}
+
+.map-wrapper .leaflet-control-zoom {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #e1e6ed;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(16, 26, 48, 0.14);
+}
+
+#matiMap .leaflet-control-zoom a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  border: 0;
+  color: var(--navy-900);
+  font-size: 20px;
+}
+
+#matiMap .leaflet-control-zoom-in {
+  border-bottom: 1px solid #e7ebf0 !important;
+}
+
+.map-legend {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 700;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  max-width: calc(100% - 88px);
+  padding: 9px 12px;
+  border: 1px solid rgba(225, 230, 237, 0.95);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 3px 12px rgba(16, 26, 48, 0.1);
+  color: var(--navy-800);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.map-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--navy-800);
+}
+
+.map-legend-dot.is-lowest {
+  background: var(--accent-emerald);
+}
+
+.map-legend-dot.is-outdated {
+  background: #c28b00;
+}
+
+.map-floating-card {
+  border-radius: 12px;
+  border-top-color: var(--accent-yellow);
+}
+
+.station-card {
+  padding: 14px;
+}
+
+.station-card-header {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.station-card-title-wrap {
+  min-width: 0;
+}
+
+.station-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.station-name-row .station-card-name {
+  min-width: 0;
+}
+
+.station-name-row .distance-pill {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.station-meta-right {
+  display: flex;
+  align-items: flex-end;
+  margin-top: 3px;
+}
+
+.station-brand-row {
+  gap: 5px;
+  margin-bottom: 5px;
+}
+
+.fuel-grade-tile {
+  padding: 8px 9px;
+  border-radius: 10px;
+}
+
+.board-split .fuel-grades-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.fuel-tile-code {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.fuel-tile-price {
+  color: var(--navy-900);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.fuel-tile-price-row {
+  gap: 5px;
+}
+
+.fuel-tile-price span {
+  margin-left: 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.fuel-tile-age {
+  font-size: 11px;
+}
+
+.station-card-actions {
+  gap: 6px;
+  padding-top: 9px;
+}
+
+.station-card-actions .btn {
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.fuel-grade-tile.is-lowest {
+  border-color: #c4e6d9;
+  border-top-color: var(--accent-emerald);
+  background: #f6fbf8;
+}
+
+.fuel-code-pill {
+  background: #fff8dc;
+  border-color: rgba(245, 201, 40, 0.58);
+  color: var(--navy-900);
+}
+
+.station-card-featured {
+  border-left-color: var(--accent-yellow);
+}
+
+.mobile-tab.is-active {
+  color: var(--accent-yellow);
+  background: var(--navy-800);
+  border-radius: 12px;
+  margin: 5px 4px;
+}
+
+.mobile-tab {
+  border-radius: 12px;
+  margin: 5px 4px;
+}
+
+.mobile-bottom-nav {
+  height: 68px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 1024px) {
+  .board-split {
+    grid-template-columns: 1fr !important;
+  }
+
+  .filter-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-intro,
+  .filter-form .filter-search,
+  .filter-form .filter-actions {
+    grid-column: span 2;
+  }
+
+  .board-split .fuel-grades-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .topbar-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .topbar-right {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  main.container {
+    margin-top: 14px;
+    margin-bottom: 24px;
+  }
+
+  .filter-card {
+    padding: 14px;
+  }
+
+  .filter-form {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-intro,
+  .filter-form .filter-search,
+  .filter-form .filter-actions {
+    grid-column: span 1;
+  }
+
+  .public-hero {
+    padding: 16px 18px;
+  }
+
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+  }
+
+  .topbar-brand {
+    font-size: 17px;
+  }
+
+  .btn-signin-pill {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .public-hero h1 {
+    font-size: 22px;
+  }
+
+  .public-hero p {
+    font-size: 14px;
+  }
+
+  .map-section {
+    padding: 12px;
+  }
+
+  .board-split .mati-map,
+  .mati-map {
+    height: min(48vh, 420px);
+    min-height: 300px;
+  }
+
+  .map-legend {
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 76px);
+    gap: 6px 9px;
+    padding: 8px;
+    font-size: 11px;
+  }
+
+  .board-split .fuel-grades-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-bottom-nav {
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 }

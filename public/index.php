@@ -300,40 +300,36 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
 ?>
 
   <style>
-    /* Side-by-side layout: stations list on the left, map on the right */
     .board-split {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 1.5rem;
+      grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.85fr);
+      gap: 1.25rem;
       align-items: start;
     }
 
     .board-split .stations-pane {
-      grid-column: 1;
+      grid-column: 2;
       grid-row: 1;
       min-width: 0;
     }
 
     .board-split .map-section {
-      grid-column: 2;
+      grid-column: 1;
       grid-row: 1;
       position: sticky;
-      top: 1rem;
+      top: 88px;
       min-width: 0;
     }
 
-    /* Station cards stack in a single column inside the left pane */
     .board-split .station-cards-grid {
       grid-template-columns: 1fr;
     }
 
-    /* Map fills the viewport height */
     .board-split .mati-map {
-      height: calc(100vh - 220px);
-      min-height: 420px;
+      height: min(58vh, 560px);
+      min-height: 400px;
     }
 
-    /* Tablet / mobile: stack again with the map on top */
     @media (max-width: 1024px) {
       .board-split {
         grid-template-columns: 1fr;
@@ -354,8 +350,8 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       }
 
       .board-split .mati-map {
-        height: 380px;
-        min-height: 0;
+        height: min(48vh, 420px);
+        min-height: 300px;
       }
     }
   </style>
@@ -366,12 +362,9 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
     <section class="public-hero">
       <div class="hero-content">
         <div>
-          <span class="hero-eyebrow">Official City Government of Mati — BPLO Fuel Transparency</span>
-          <h1>Mati City Live Fuel Price Board</h1>
-          <p>
-            Compare real-time pump prices across licensed Mati City gasoline stations, check stock availability,
-            and spot outdated listings or pump discrepancies.
-          </p>
+          <span class="hero-eyebrow">City Government of Mati — BPLO</span>
+          <h1>Mati City Fuel Prices</h1>
+          <p>Find and compare fuel prices across Mati City.</p>
         </div>
       </div>
     </section>
@@ -427,17 +420,34 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
 
     <section class="card filter-card" aria-label="Search and filter stations">
       <form method="GET" action="<?= e(BASE_URL) ?>/index.php" class="filter-form" id="boardFilterForm">
+        <div class="filter-intro">
+          <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-4-4"></path>
+          </svg>
+          <span>
+            <strong>Search and Filters</strong>
+            <small>Find stations by name, barangay, or fuel grade.</small>
+          </span>
+        </div>
+
         <div class="filter-field filter-search">
           <label for="q" class="form-label">Search Station or Barangay</label>
-          <input
-            type="search"
-            id="q"
-            name="q"
-            class="form-control"
-            value="<?= e($searchQuery) ?>"
-            placeholder="Type station name, brand, or barangay..."
-            autocomplete="off"
-          >
+          <div class="filter-search-control">
+            <svg class="filter-search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-4-4"></path>
+            </svg>
+            <input
+              type="search"
+              id="q"
+              name="q"
+              class="form-control"
+              value="<?= e($searchQuery) ?>"
+              placeholder="Type station name, brand, or barangay..."
+              autocomplete="off"
+            >
+          </div>
         </div>
 
         <div class="filter-field">
@@ -516,7 +526,13 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
     <section class="card map-section" aria-labelledby="map-heading">
       <div class="map-toolbar">
         <div>
-          <h2 id="map-heading" class="card-title">Mati City Station Map</h2>
+          <h2 id="map-heading" class="card-title map-heading">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+              <circle cx="12" cy="10" r="2.5"></circle>
+            </svg>
+            Mati City Station Map
+          </h2>
           <p class="text-muted map-subtitle" id="locationStatusText">
             <?php if ($hasCustomCoords): ?>
               Distances measured from your current GPS location (<?= e(number_format((float) $refLat, 4)) ?>, <?= e(number_format((float) $refLng, 4)) ?>).
@@ -545,6 +561,12 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
 
         <div id="matiMap" class="mati-map" aria-label="Interactive map of Mati City gasoline stations"></div>
 
+        <div class="map-legend" aria-label="Map marker legend">
+          <span><i class="map-legend-dot is-regular"></i> Station</span>
+          <span><i class="map-legend-dot is-lowest" aria-hidden="true"></i> Most lowest prices</span>
+          <span><i class="map-legend-dot is-outdated" aria-hidden="true"></i> Outdated price</span>
+        </div>
+
         <aside id="mapSelectedCard" class="map-floating-card is-hidden" aria-live="polite">
           <div class="map-floating-header">
             <div>
@@ -568,6 +590,9 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       <div class="section-header">
         <div>
           <h2 id="stations-heading" class="section-title">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M4 10h12M2 21h16M16 7h2l2 2v7a2 2 0 0 0 4 0v-5l-3-3"></path>
+            </svg>
             Gasoline Stations
             <span class="count-pill" id="stationsCountPill"><?= e((string) $initialVisibleCount) ?></span>
           </h2>
@@ -607,22 +632,24 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
                       <span class="badge badge-outdated">⚠ Outdated Listing (<?= e((string) OUTDATED_DAYS_DEFAULT) ?>+ days)</span>
                     <?php endif; ?>
                   </div>
-                  <h3 class="station-card-name">
-                    <a href="<?= e(BASE_URL) ?>/motorist/station-details.php?id=<?= e((string) $station['id']) ?>">
-                      <?= e($station['station_name']) ?>
-                    </a>
-                  </h3>
+                  <div class="station-name-row">
+                    <h3 class="station-card-name">
+                      <a href="<?= e(BASE_URL) ?>/motorist/station-details.php?id=<?= e((string) $station['id']) ?>">
+                        <?= e($station['station_name']) ?>
+                      </a>
+                    </h3>
+                    <?php if ($station['distance_km'] !== null): ?>
+                      <span class="distance-pill" data-distance-pill>
+                        <?= e(number_format((float) $station['distance_km'], 2)) ?> km
+                      </span>
+                    <?php endif; ?>
+                  </div>
                   <p class="station-meta-line">
                     Brgy. <?= e($station['barangay']) ?> &bull; <?= e($station['address']) ?>
                   </p>
                 </div>
 
                 <div class="station-meta-right">
-                  <?php if ($station['distance_km'] !== null): ?>
-                    <span class="distance-pill" data-distance-pill>
-                      <?= e(number_format((float) $station['distance_km'], 2)) ?> km
-                    </span>
-                  <?php endif; ?>
                   <span class="hours-text"><?= e($station['operating_hours']) ?></span>
                 </div>
               </div>
@@ -700,6 +727,7 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
     </section>
 
     </div><!-- /.board-split -->
+
   </main>
 
   <script>
