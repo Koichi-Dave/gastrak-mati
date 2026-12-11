@@ -82,11 +82,11 @@ final class StationProvisioningFactory
                      :operating_hours, :operating_status, :stock_status, :onboarding_completed, :is_active)'
             );
             $stationStmt->execute([
-                ':station_name'     => 'Pending Registration (' . $email . ')',
+                ':station_name'     => '',
                 ':brand'            => 'Pending',
                 ':permit_number'    => 'PENDING-' . $shortCode,
-                ':barangay'         => 'Pending',
-                ':address'          => 'Pending first-login onboarding',
+                ':barangay'         => '',
+                ':address'          => '',
                 ':contact_number'   => '',
                 ':operating_hours'  => '06:00 AM - 10:00 PM',
                 ':operating_status' => 'open',
@@ -104,7 +104,7 @@ final class StationProvisioningFactory
             );
             $accountStmt->execute([
                 ':station_id'          => $stationId,
-                ':full_name'           => 'Pending Onboarding',
+                ':full_name'           => '',
                 ':email'               => $email,
                 ':password_hash'       => password_hash($tempPassword, PASSWORD_DEFAULT),
                 ':must_change_password'=> 1,

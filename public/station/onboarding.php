@@ -58,6 +58,17 @@ $values = [
     'full_name' => (string) $registration['full_name'],
     'email' => (string) $registration['email'],
 ];
+
+foreach ([
+    'station_name' => static fn(string $value): bool => str_starts_with($value, 'Pending Registration'),
+    'address' => static fn(string $value): bool => $value === 'Pending first-login onboarding',
+    'barangay' => static fn(string $value): bool => $value === 'Pending',
+    'full_name' => static fn(string $value): bool => $value === 'Pending Onboarding',
+] as $field => $isPendingValue) {
+    if ($isPendingValue($values[$field])) {
+        $values[$field] = '';
+    }
+}
 $errors = [];
 
 if (isPost()) {
@@ -236,25 +247,41 @@ if (isPost()) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Station Registration — <?= e(APP_NAME) ?></title>
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/station.css">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css?v=<?= e((string) (@filemtime(ROOT_PATH . '/assets/css/main.css') ?: '1')) ?>">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/station.css?v=<?= e((string) (@filemtime(ROOT_PATH . '/assets/css/station.css') ?: '1')) ?>">
 </head>
-<body>
-  <header class="topbar">
-    <span class="topbar-brand"><?= e(APP_NAME) ?> — Station Registration</span>
-    <nav class="topbar-nav">
-      <a href="<?= e(BASE_URL) ?>/station/login.php?logout=1">Sign Out</a>
+<body class="station-setup-page">
+  <header class="station-setup-topbar">
+    <div class="station-setup-brand">
+      <span class="sidebar-brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18"/>
+          <path d="M3 22h12"/>
+          <path d="M15 7h2a2 2 0 0 1 2 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L19 5"/>
+          <rect x="6" y="6" width="6" height="5" rx="1"/>
+        </svg>
+      </span>
+      <span>
+        <?= e(APP_NAME) ?>
+        <span class="station-setup-brand-sub">Station Manager Portal &middot; Station Registration</span>
+      </span>
+    </div>
+    <nav>
+      <a class="station-setup-logout" href="<?= e(BASE_URL) ?>/station/login.php?logout=1">Sign Out</a>
     </nav>
   </header>
-  <main class="auth-wrapper">
-    <section class="card">
-      <h1 class="card-title">Complete Station Registration</h1>
-      <p class="text-muted">
-        Enter the station and operator details registered with BPLO. Your information will update the station records used by both the BPLO and public portals.
-        <?php if (!empty($registration['must_change_password'])): ?>
-          After registration, you must choose a new password before accessing the dashboard.
-        <?php endif; ?>
-      </p>
+
+  <main class="station-setup-main">
+    <section class="station-setup-card" aria-labelledby="station-reg-heading">
+      <div class="station-setup-header">
+        <h1 class="station-setup-title" id="station-reg-heading">Complete Station Registration</h1>
+        <p class="station-setup-desc">
+          Enter the station and operator details registered with BPLO. Your information will update the station records used by both the BPLO and public portals.
+          <?php if (!empty($registration['must_change_password'])): ?>
+            After registration, you will be prompted to replace your temporary password before accessing the dashboard.
+          <?php endif; ?>
+        </p>
+      </div>
 
       <?php if (!empty($errors)): ?>
         <div class="alert alert-danger">
@@ -269,32 +296,50 @@ if (isPost()) {
 
       <form method="post" action="">
         <?= csrfField() ?>
-        <div class="form-group">
-          <label class="form-label" for="station_name">Gasoline Station Name</label>
-          <input class="form-control" type="text" id="station_name" name="station_name" maxlength="150" value="<?= e($values['station_name']) ?>" required autocomplete="organization">
+
+        <div class="station-setup-section">
+          <h2 class="station-setup-section-title">Gasoline Station Information</h2>
+          <div class="form-group">
+            <label class="form-label" for="station_name">Gasoline Station Name</label>
+            <input class="form-control" type="text" id="station_name" name="station_name" maxlength="150" value="<?= e($values['station_name']) ?>" required autocomplete="organization">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="address">Complete Address of the Station</label>
+            <input class="form-control" type="text" id="address" name="address" maxlength="255" value="<?= e($values['address']) ?>" required autocomplete="street-address">
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="barangay">Barangay</label>
+              <input class="form-control" type="text" id="barangay" name="barangay" maxlength="100" value="<?= e($values['barangay']) ?>" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="contact_number">Station Contact Details</label>
+              <input class="form-control" type="tel" id="contact_number" name="contact_number" maxlength="40" value="<?= e($values['contact_number']) ?>" required autocomplete="tel">
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label" for="address">Complete Address of the Station</label>
-          <input class="form-control" type="text" id="address" name="address" maxlength="255" value="<?= e($values['address']) ?>" required autocomplete="street-address">
+
+        <div class="station-setup-section">
+          <h2 class="station-setup-section-title">Authorized Operator Details</h2>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="full_name">Operator Full Name</label>
+              <input class="form-control" type="text" id="full_name" name="full_name" maxlength="120" value="<?= e($values['full_name']) ?>" required autocomplete="name">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="email">Operator Email Address</label>
+              <input class="form-control" type="email" id="email" name="email" maxlength="150" value="<?= e($values['email']) ?>" required autocomplete="email">
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label" for="barangay">Barangay</label>
-          <input class="form-control" type="text" id="barangay" name="barangay" maxlength="100" value="<?= e($values['barangay']) ?>" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="contact_number">Station Contact Details</label>
-          <input class="form-control" type="tel" id="contact_number" name="contact_number" maxlength="40" value="<?= e($values['contact_number']) ?>" required autocomplete="tel">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="full_name">Operator Full Name</label>
-          <input class="form-control" type="text" id="full_name" name="full_name" maxlength="120" value="<?= e($values['full_name']) ?>" required autocomplete="name">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="email">Operator Email Address</label>
-          <input class="form-control" type="email" id="email" name="email" maxlength="150" value="<?= e($values['email']) ?>" required autocomplete="email">
-        </div>
-        <button class="btn btn-primary" type="submit" style="width: 100%;">Complete Registration</button>
-      </form>
+
+        <button class="btn btn-primary station-setup-submit" type="submit">
+          <?= !empty($registration['must_change_password']) ? 'Save &amp; Continue to Password Setup' : 'Complete Registration' ?>
+        </button>
+      </form>   
+
+      <footer class="station-setup-footer">
+      </footer>
     </section>
   </main>
 </body>
