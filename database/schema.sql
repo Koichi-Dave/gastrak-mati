@@ -297,6 +297,26 @@ CREATE TABLE `generated_reports` (
   KEY `idx_gr_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------
+-- 14. login_attempts (server-side rate limiting for unified login)
+-- ------------------------------------------------------
+DROP TABLE IF EXISTS `login_attempts`;
+CREATE TABLE `login_attempts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `email` varchar(150) NOT NULL,
+  `ip_address` varchar(45) NOT NULL,
+  `role` enum('bplo','station_manager') NOT NULL DEFAULT 'bplo',
+  `failed_attempts` int(10) unsigned NOT NULL DEFAULT 0,
+  `last_attempt_at` datetime DEFAULT NULL,
+  `locked_until` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_login_attempts_email_ip_role` (`email`,`ip_address`,`role`),
+  KEY `idx_login_attempts_locked` (`locked_until`),
+  KEY `idx_login_attempts_email_ip` (`email`,`ip_address`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET TIME_ZONE=@OLD_TIME_ZONE;
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;

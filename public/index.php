@@ -535,7 +535,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
               <div class="station-card-header">
                 <div class="station-card-title-wrap">
                   <div class="station-brand-row">
-                    <span class="brand-chip"><?= e($station['brand']) ?></span>
                     <span class="badge <?= e($opMeta['class']) ?>"><?= e($opMeta['label']) ?></span>
                     <?php if ($station['is_most_lowest']): ?>
                       <span class="badge badge-star">★ Most Lowest Prices</span>

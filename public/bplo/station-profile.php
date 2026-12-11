@@ -353,10 +353,30 @@ require __DIR__ . '/_layout_top.php';
         </div>
       </div>
 
-      <?php if ($station['board_photo_path'] !== null && $station['board_photo_path'] !== ''): ?>
+      <?php
+        $boardPhotoPath = (string) ($station['board_photo_path'] ?? '');
+        $boardPhotoDataUri = null;
+        $boardPhotoExists = false;
+        if ($boardPhotoPath !== '' && preg_match('/\.(jpg|jpeg|png|webp)$/i', $boardPhotoPath)) {
+            $cleanRelative = ltrim(str_replace(['\\', '..'], ['/', ''], $boardPhotoPath), '/');
+            $fullPath = STORAGE_PATH . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanRelative);
+            if (is_file($fullPath)) {
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
+                $mime = $finfo->file($fullPath);
+                $mime = in_array($mime, ['image/jpeg','image/png','image/webp'], true) ? $mime : 'image/jpeg';
+                $boardPhotoDataUri = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath));
+                $boardPhotoExists = true;
+            }
+        }
+      ?>
+      <?php if ($boardPhotoExists && $boardPhotoDataUri !== null): ?>
+        <a href="<?= e($boardPhotoDataUri) ?>" target="_blank" rel="noopener noreferrer" class="bplo-evidence-link" title="Open price board photo in full size">
+          <img src="<?= e($boardPhotoDataUri) ?>" alt="Price board" style="max-width:260px; max-height:150px; border:1px solid var(--bplo-border); border-radius:6px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+          <span style="display:none; font-size:0.84rem; color:var(--bplo-muted);">Price board photo failed to load.</span>
+        </a>
+      <?php else: ?>
         <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--bplo-border);">
-          <div class="bplo-station-info-label" style="margin-bottom:6px;">Price Board Photo</div>
-          <img src="<?= e($station['board_photo_path']) ?>" alt="Price board" style="max-width:260px; max-height:150px; border:1px solid var(--bplo-border); border-radius:6px;">
+          <span class="text-muted" style="font-size:0.84rem;">No price board photo uploaded.</span>
         </div>
       <?php endif; ?>
     </section>
@@ -516,7 +536,6 @@ require __DIR__ . '/_layout_top.php';
               <th style="white-space: nowrap;">Effective Date</th>
               <th style="white-space: nowrap;">Submitted At</th>
               <th style="white-space: nowrap;">Submitted By (Manager)</th>
-              <th style="white-space: nowrap;">Board Photo</th>
             </tr>
           </thead>
           <tbody>
@@ -535,13 +554,6 @@ require __DIR__ . '/_layout_top.php';
                 <td><?= e(date('M j, Y', strtotime((string) $h['effective_date']))) ?></td>
                 <td><?= e(date('M j, Y g:i A', strtotime((string) $h['submitted_at']))) ?></td>
                 <td><?= e($managerDisplay) ?></td>
-                <td>
-                  <?php if ($h['notes'] !== null && preg_match('/\.(jpg|jpeg|png|webp)$/i', (string) $h['notes'])): ?>
-                    <img src="<?= e($h['notes']) ?>" alt="Board photo" style="max-width:60px; max-height:40px; border:1px solid var(--bplo-border); border-radius:4px;">
-                  <?php else: ?>
-                    —
-                  <?php endif; ?>
-                </td>
               </tr>
             <?php endforeach; ?>
           </tbody>

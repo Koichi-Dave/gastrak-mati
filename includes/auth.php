@@ -187,6 +187,147 @@ function resetLoginAttempts(PDO $pdo, string $table, int $accountId): void
 }
 
 /**
+ * Normalize an email for login-attempt tracking (lowercase + trim).
+ */
+function normalizeLoginEmail(string $email): string
+{
+    return strtolower(trim((string) $email));
+}
+
+/**
+ * Check whether email + IP + role is currently locked or near the limit.
+ * Returns an array with 'failed_attempts', 'locked_until', 'remaining_minutes'
+ * when locked, or null when no active lock exists.
+ */
+function checkLoginRateLimit(PDO $pdo, string $email, string $ip, string $role): ?array
+{
+    $normalizedEmail = normalizeLoginEmail($email);
+    $safeRole = in_array($role, ['bplo', 'station_manager'], true) ? $role : 'bplo';
+
+    $stmt = $pdo->prepare(
+        'SELECT failed_attempts, locked_until
+         FROM login_attempts
+         WHERE email = :email AND ip_address = :ip AND role = :role
+         LIMIT 1'
+    );
+    $stmt->execute([
+        ':email' => $normalizedEmail,
+        ':ip'    => $ip,
+        ':role'  => $safeRole,
+    ]);
+    $row = $stmt->fetch();
+
+    if (!$row) {
+        return null;
+    }
+
+    $attempts = (int) $row['failed_attempts'];
+    $lockedUntil = (string) ($row['locked_until'] ?? '');
+    $now = time();
+
+    // If a lockout exists and has expired, treat as unlocked
+    if (!empty($lockedUntil) && strtotime($lockedUntil) <= $now) {
+        return null;
+    }
+
+    // If currently locked, return remaining minutes
+    if (!empty($lockedUntil) && strtotime($lockedUntil) > $now) {
+        $diff = strtotime($lockedUntil) - $now;
+        return [
+            'failed_attempts' => $attempts,
+            'locked_until'    => $lockedUntil,
+            'remaining_minutes' => (int) ceil(max($diff, 1) / 60),
+        ];
+    }
+
+    // Not locked but at or over the attempt limit -> should be locked
+    if ($attempts >= MAX_LOGIN_ATTEMPTS) {
+        return [
+            'failed_attempts' => $attempts,
+            'locked_until'    => null,
+            'remaining_minutes' => LOCKOUT_MINUTES,
+        ];
+    }
+
+    return null;
+}
+
+/**
+ * Record a login attempt (success or failure) for email + IP + role.
+ * On success, clears the tracking row. On failure, increments and
+ * applies a lockout when the threshold is reached.
+ */
+function recordLoginAttempt(PDO $pdo, string $email, string $ip, string $role, bool $success): void
+{
+    $normalizedEmail = normalizeLoginEmail($email);
+    $safeRole = in_array($role, ['bplo', 'station_manager'], true) ? $role : 'bplo';
+
+    if ($success) {
+        $pdo->prepare(
+            'DELETE FROM login_attempts
+             WHERE email = :email AND ip_address = :ip AND role = :role'
+        )->execute([
+            ':email' => $normalizedEmail,
+            ':ip'    => $ip,
+            ':role'  => $safeRole,
+        ]);
+        return;
+    }
+
+    // Upsert: insert or increment
+    $stmt = $pdo->prepare(
+        'INSERT INTO login_attempts (email, ip_address, role, failed_attempts, last_attempt_at, locked_until)
+         VALUES (:email, :ip, :role, 1, NOW(), NULL)
+         ON DUPLICATE KEY UPDATE
+           failed_attempts = failed_attempts + 1,
+           last_attempt_at = NOW()'
+    );
+    $stmt->execute([
+        ':email' => $normalizedEmail,
+        ':ip'    => $ip,
+        ':role'  => $safeRole,
+    ]);
+
+    // Fetch updated count
+    $row = $pdo->prepare(
+        'SELECT failed_attempts FROM login_attempts
+         WHERE email = :email AND ip_address = :ip AND role = :role LIMIT 1'
+    );
+    $row->execute([
+        ':email' => $normalizedEmail,
+        ':ip'    => $ip,
+        ':role'  => $safeRole,
+    ]);
+    $attempts = (int) ($row->fetchColumn() ?? 0);
+
+    if ($attempts >= MAX_LOGIN_ATTEMPTS) {
+        $lockUntil = date('Y-m-d H:i:s', time() + (LOCKOUT_MINUTES * 60));
+        $update = $pdo->prepare(
+            'UPDATE login_attempts
+             SET locked_until = :locked_until
+             WHERE email = :email AND ip_address = :ip AND role = :role'
+        );
+        $update->execute([
+            ':locked_until' => $lockUntil,
+            ':email'        => $normalizedEmail,
+            ':ip'           => $ip,
+            ':role'         => $safeRole,
+        ]);
+    }
+}
+
+/**
+ * Return remaining lockout minutes from a rate-limit check result.
+ */
+function getLoginLockoutRemainingMinutes(?array $lockInfo): int
+{
+    if ($lockInfo === null) {
+        return 0;
+    }
+    return (int) max(1, $lockInfo['remaining_minutes'] ?? 0);
+}
+
+/**
  * Require an authenticated BPLO user.
  * Enforces mandatory password-change gate unless $allowPasswordGate is true.
  */

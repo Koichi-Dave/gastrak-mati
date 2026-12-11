@@ -138,9 +138,17 @@ if (isPost()) {
     } elseif ($emailInput === '' || $password === '') {
         $error = 'Please enter both your email address and password.';
     } else {
-        try {
-            $pdo = getDB();
+        // --- Server-side rate limit (email + IP + role) before any credential check ---
+        $pdo = getDB();
+        $clientIp = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        $rateLimitRole = ($selectedRole === 'station') ? 'station_manager' : 'bplo';
+        $rateLimit = checkLoginRateLimit($pdo, $emailInput, $clientIp, $rateLimitRole);
 
+        if ($rateLimit !== null) {
+            $mins = getLoginLockoutRemainingMinutes($rateLimit);
+            $error = "Too many failed login attempts from this address. Try again in {$mins} minute(s).";
+        } else {
+            try {
             if ($selectedRole === 'bplo') {
                 $stmt = $pdo->prepare(
                     'SELECT id, full_name, email, password_hash, role, must_change_password, is_active,
@@ -162,6 +170,7 @@ if (isPost()) {
                     $error = 'This BPLO account is deactivated.';
                 } elseif (!password_verify($password, (string) $user['password_hash'])) {
                     $attempts = recordFailedLogin($pdo, 'bplo_users', (int) $user['id']);
+                    recordLoginAttempt($pdo, $emailInput, $clientIp, $rateLimitRole, false);
                     logActivity(
                         $pdo,
                         'bplo_user',
@@ -177,6 +186,7 @@ if (isPost()) {
                     }
                 } else {
                     resetLoginAttempts($pdo, 'bplo_users', (int) $user['id']);
+                    recordLoginAttempt($pdo, $emailInput, $clientIp, $rateLimitRole, true);
                     session_regenerate_id(true);
 
                     $_SESSION['bplo_user'] = [
@@ -237,6 +247,7 @@ if (isPost()) {
                     $error = 'This station account is currently inactive. Contact BPLO Mati.';
                 } elseif (!password_verify($password, (string) $account['password_hash'])) {
                     $attempts = recordFailedLogin($pdo, 'station_accounts', (int) $account['account_id']);
+                    recordLoginAttempt($pdo, $emailInput, $clientIp, $rateLimitRole, false);
                     logActivity(
                         $pdo,
                         'station',
@@ -252,6 +263,7 @@ if (isPost()) {
                     }
                 } else {
                     resetLoginAttempts($pdo, 'station_accounts', (int) $account['account_id']);
+                    recordLoginAttempt($pdo, $emailInput, $clientIp, $rateLimitRole, true);
                     session_regenerate_id(true);
 
                     $_SESSION['station_user'] = [
@@ -284,6 +296,7 @@ if (isPost()) {
         } catch (Throwable) {
             $error = 'Unable to connect to the database. Verify .env and MySQL setup.';
         }
+    }   // close rate-limit check else block
     }
 }
 
