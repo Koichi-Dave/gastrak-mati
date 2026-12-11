@@ -299,6 +299,67 @@ $mapStationsPayload = array_map(static function (array $s) use ($motorist): arra
 renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => true]);
 ?>
 
+  <style>
+    /* Side-by-side layout: stations list on the left, map on the right */
+    .board-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .board-split .stations-pane {
+      grid-column: 1;
+      grid-row: 1;
+      min-width: 0;
+    }
+
+    .board-split .map-section {
+      grid-column: 2;
+      grid-row: 1;
+      position: sticky;
+      top: 1rem;
+      min-width: 0;
+    }
+
+    /* Station cards stack in a single column inside the left pane */
+    .board-split .station-cards-grid {
+      grid-template-columns: 1fr;
+    }
+
+    /* Map fills the viewport height */
+    .board-split .mati-map {
+      height: calc(100vh - 220px);
+      min-height: 420px;
+    }
+
+    /* Tablet / mobile: stack again with the map on top */
+    @media (max-width: 1024px) {
+      .board-split {
+        grid-template-columns: 1fr;
+      }
+
+      .board-split .map-section,
+      .board-split .stations-pane {
+        grid-column: 1;
+      }
+
+      .board-split .map-section {
+        grid-row: 1;
+        position: static;
+      }
+
+      .board-split .stations-pane {
+        grid-row: 2;
+      }
+
+      .board-split .mati-map {
+        height: 380px;
+        min-height: 0;
+      }
+    }
+  </style>
+
   <main class="container">
     <?php renderMotoristFlash(); ?>
 
@@ -450,6 +511,8 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       <?php endif; ?>
     </section>
 
+    <div class="board-split">
+
     <section class="card map-section" aria-labelledby="map-heading">
       <div class="map-toolbar">
         <div>
@@ -501,7 +564,7 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       </div>
     </section>
 
-    <section class="section-block" aria-labelledby="stations-heading">
+    <section class="section-block stations-pane" aria-labelledby="stations-heading">
       <div class="section-header">
         <div>
           <h2 id="stations-heading" class="section-title">
@@ -635,6 +698,8 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
           <?php endforeach; ?>
       </div>
     </section>
+
+    </div><!-- /.board-split -->
   </main>
 
   <script>
@@ -867,6 +932,10 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       } else if (bounds.length === 1) {
         map.setView(bounds[0], 15);
       }
+
+      // Make sure Leaflet measures the container after the side-by-side layout settles
+      setTimeout(() => map.invalidateSize(true), 200);
+      window.addEventListener('resize', () => map.invalidateSize(true));
     } else if (mapContainer) {
       mapContainer.innerHTML = '<div class="map-offline-fallback">Interactive map tiles require internet access. Station GPS coordinates are listed on each card and Station Details page.</div>';
     }
