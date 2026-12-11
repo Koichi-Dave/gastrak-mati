@@ -79,3 +79,58 @@ function handleSecureUpload(
         'relative_path' => $cleanSubDir . '/' . $filename,
     ];
 }
+
+/**
+ * Resolve a stored board photo path under STORAGE_PATH/uploads/boards and verify MIME type.
+ *
+ * @return array{path: string, mime: string}|null
+ */
+function resolveStoredBoardPhoto(string $relativePath): ?array
+{
+    $cleanRelative = ltrim(str_replace(['\\', '..'], ['/', ''], trim($relativePath)), '/');
+    if ($cleanRelative === '' || !str_starts_with($cleanRelative, 'uploads/boards/')) {
+        return null;
+    }
+
+    $baseDir = realpath(STORAGE_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'boards');
+    $targetFile = realpath(STORAGE_PATH . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanRelative));
+
+    if (
+        $baseDir === false
+        || $targetFile === false
+        || !is_file($targetFile)
+        || !str_starts_with($targetFile, $baseDir . DIRECTORY_SEPARATOR)
+    ) {
+        return null;
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($targetFile);
+    if ($mime === false || !in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        return null;
+    }
+
+    return [
+        'path' => $targetFile,
+        'mime' => $mime,
+    ];
+}
+
+/**
+ * Stream a stored board photo safely to the HTTP client.
+ */
+function streamStoredBoardPhoto(string $relativePath): never
+{
+    $resolved = resolveStoredBoardPhoto($relativePath);
+    if ($resolved === null) {
+        http_response_code(404);
+        exit('Photo not found.');
+    }
+
+    header('Content-Type: ' . $resolved['mime']);
+    header('Content-Length: ' . (string) filesize($resolved['path']));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=300');
+    readfile($resolved['path']);
+    exit;
+}

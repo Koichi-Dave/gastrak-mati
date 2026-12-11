@@ -9,10 +9,12 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 require_once __DIR__ . '/_helpers.php';
 
 initSession();
 $pdo = getDB();
+ensureDiscrepancySchema($pdo);
 $motorist = $_SESSION['motorist_user'] ?? null;
 
 $stationIdRaw = $_GET['id'] ?? '';
@@ -146,8 +148,8 @@ $priceHistory = $stmtHistory->fetchAll();
 $stmtReportSummary = $pdo->prepare(
     'SELECT
         COUNT(*) AS total_reports,
-        SUM(CASE WHEN status IN (\'pending\', \'under_review\', \'clarification_requested\') THEN 1 ELSE 0 END) AS open_reports,
-        SUM(CASE WHEN status IN (\'verified\', \'resolved\') THEN 1 ELSE 0 END) AS verified_resolved
+        SUM(CASE WHEN status IN (\'Submitted\', \'Under Review\', \'Contacted Station\') THEN 1 ELSE 0 END) AS open_reports,
+        SUM(CASE WHEN status IN (\'Resolved\', \'Referred to DOE\') THEN 1 ELSE 0 END) AS verified_resolved
      FROM price_discrepancy_reports
      WHERE station_id = :station_id'
 );
@@ -240,7 +242,7 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
           <span class="info-value">
             <?= e((string) ((int) $reportSummary['total_reports'])) ?> total report(s)
             (<?= e((string) ((int) $reportSummary['open_reports'])) ?> open,
-            <?= e((string) ((int) $reportSummary['verified_resolved'])) ?> verified/resolved)
+            <?= e((string) ((int) $reportSummary['verified_resolved'])) ?> resolved / referred)
           </span>
         </div>
         <div class="detail-info-item detail-info-wide">

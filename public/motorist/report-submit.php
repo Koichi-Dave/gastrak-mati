@@ -13,6 +13,7 @@ require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/upload_helper.php';
 require_once dirname(__DIR__, 2) . '/includes/notifications.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 require_once __DIR__ . '/_helpers.php';
 
 use GasTrak\Patterns\Behavioral\DiscrepancyAuditObserver;
@@ -21,6 +22,7 @@ use GasTrak\Patterns\Behavioral\StationAlertObserver;
 
 $motorist = requireMotorist();
 $pdo = getDB();
+ensureDiscrepancySchema($pdo);
 
 // Load active stations and active fuel types
 $stations = $pdo->query(
@@ -211,7 +213,7 @@ if (isPost()) {
                          reported_price, posted_price, description, evidence_path, status)
                      VALUES
                         (:reference_code, :motorist_id, :station_id, :fuel_type_id,
-                         :reported_price, :posted_price, :description, :evidence_path, \'pending\')'
+                         :reported_price, :posted_price, :description, :evidence_path, :status)'
                 );
                 $insertStmt->execute([
                     ':reference_code' => $referenceCode,
@@ -222,6 +224,7 @@ if (isPost()) {
                     ':posted_price'   => $authoritativePrice,
                     ':description'    => $descriptionInput,
                     ':evidence_path'  => $evidenceRelativePath,
+                    ':status'         => DISCREPANCY_STATUS_SUBMITTED,
                 ]);
                 $reportId = (int) $pdo->lastInsertId();
 

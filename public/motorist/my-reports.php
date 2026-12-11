@@ -3,13 +3,16 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 require_once __DIR__ . '/_helpers.php';
 
 $motorist = requireMotorist();
 $pdo = getDB();
+ensureDiscrepancySchema($pdo);
 
-$allowedStatuses = ['pending', 'under_review', 'clarification_requested', 'verified', 'resolved', 'dismissed'];
-$statusFilter = trim((string) ($_GET['status'] ?? ''));
+$allowedStatuses = canonicalDiscrepancyStatuses();
+$rawStatusFilter = trim((string) ($_GET['status'] ?? ''));
+$statusFilter = $rawStatusFilter !== '' ? normalizeDiscrepancyStatus($rawStatusFilter) : '';
 if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = '';
 }
@@ -17,9 +20,9 @@ if (!in_array($statusFilter, $allowedStatuses, true)) {
 $countStmt = $pdo->prepare(
     'SELECT
         COUNT(*) AS total_count,
-        SUM(CASE WHEN status IN (\'pending\', \'under_review\', \'clarification_requested\') THEN 1 ELSE 0 END) AS active_count,
-        SUM(CASE WHEN status IN (\'verified\', \'resolved\') THEN 1 ELSE 0 END) AS resolved_count,
-        SUM(CASE WHEN status = \'dismissed\' THEN 1 ELSE 0 END) AS dismissed_count
+        SUM(CASE WHEN status IN (\'Submitted\', \'Under Review\', \'Contacted Station\') THEN 1 ELSE 0 END) AS active_count,
+        SUM(CASE WHEN status IN (\'Resolved\', \'Referred to DOE\') THEN 1 ELSE 0 END) AS resolved_count,
+        SUM(CASE WHEN status = \'Dismissed\' THEN 1 ELSE 0 END) AS dismissed_count
      FROM price_discrepancy_reports
      WHERE motorist_id = :motorist_id'
 );
@@ -47,6 +50,7 @@ $sql = '
         r.evidence_path,
         r.status,
         r.bplo_notes,
+        r.closure_reason,
         r.station_response,
         r.resolved_at,
         r.created_at
@@ -97,7 +101,7 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
         <strong class="kpi-value"><?= e((string) ((int) $summaryCounts['active_count'])) ?></strong>
       </div>
       <div class="card summary-kpi">
-        <span class="kpi-label">Verified / Resolved</span>
+        <span class="kpi-label">Resolved / Referred to DOE</span>
         <strong class="kpi-value"><?= e((string) ((int) $summaryCounts['resolved_count'])) ?></strong>
       </div>
       <div class="card summary-kpi">
@@ -138,7 +142,8 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
         <div class="reports-list">
           <?php foreach ($reports as $rep): ?>
             <?php
-              $stMeta = reportStatusMeta((string) $rep['status']);
+              $canonicalStatus = normalizeDiscrepancyStatus((string) $rep['status']);
+              $stMeta = reportStatusMeta($canonicalStatus);
               $reported = (float) $rep['reported_price'];
               $posted = (float) $rep['posted_price'];
               $variance = $reported - $posted;
@@ -148,6 +153,34 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
                   $fullPath = STORAGE_PATH . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanPath);
                   $hasEvidence = is_file($fullPath);
               }
+              $closureReason = trim((string) ($rep['closure_reason'] ?? ''));
+
+              $currentStepIndex = match ($canonicalStatus) {
+                  DISCREPANCY_STATUS_SUBMITTED         => 1,
+                  DISCREPANCY_STATUS_UNDER_REVIEW      => 2,
+                  DISCREPANCY_STATUS_CONTACTED_STATION => 3,
+                  DISCREPANCY_STATUS_RESOLVED,
+                  DISCREPANCY_STATUS_REFERRED_TO_DOE,
+                  DISCREPANCY_STATUS_DISMISSED         => 4,
+                  default                              => 1,
+              };
+              $step4Label = in_array($canonicalStatus, [
+                  DISCREPANCY_STATUS_RESOLVED,
+                  DISCREPANCY_STATUS_REFERRED_TO_DOE,
+                  DISCREPANCY_STATUS_DISMISSED,
+              ], true) ? $canonicalStatus : 'Final Outcome';
+              $step4OutcomeClass = match ($canonicalStatus) {
+                  DISCREPANCY_STATUS_RESOLVED        => ' is-outcome-resolved',
+                  DISCREPANCY_STATUS_REFERRED_TO_DOE => ' is-outcome-doe',
+                  DISCREPANCY_STATUS_DISMISSED       => ' is-outcome-dismissed',
+                  default                            => '',
+              };
+              $progressSteps = [
+                  1 => ['label' => DISCREPANCY_STATUS_SUBMITTED, 'extraClass' => ''],
+                  2 => ['label' => DISCREPANCY_STATUS_UNDER_REVIEW, 'extraClass' => ''],
+                  3 => ['label' => DISCREPANCY_STATUS_CONTACTED_STATION, 'extraClass' => ''],
+                  4 => ['label' => $step4Label, 'extraClass' => $step4OutcomeClass],
+              ];
             ?>
             <article class="report-item-card">
               <div class="report-item-header">
@@ -168,9 +201,29 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
                 <div class="report-dates">
                   <div>Submitted <?= e(date('M j, Y g:i A', strtotime((string) $rep['created_at']))) ?></div>
                   <?php if (!empty($rep['resolved_at'])): ?>
-                    <div class="text-muted">Resolved <?= e(date('M j, Y g:i A', strtotime((string) $rep['resolved_at']))) ?></div>
+                    <div class="text-muted"><?= $canonicalStatus === DISCREPANCY_STATUS_DISMISSED ? 'Dismissed' : 'Resolved' ?> <?= e(date('M j, Y g:i A', strtotime((string) $rep['resolved_at']))) ?></div>
                   <?php endif; ?>
                 </div>
+              </div>
+
+              <div class="report-progress-wrap" aria-label="Discrepancy Report Progress">
+                <ol class="report-progress-steps">
+                  <?php foreach ($progressSteps as $stepNum => $stepInfo): ?>
+                    <?php
+                      $isCompleted = $stepNum < $currentStepIndex;
+                      $isCurrent = $stepNum === $currentStepIndex;
+                      $stateClass = $isCompleted ? 'is-completed' : ($isCurrent ? 'is-current' : 'is-upcoming');
+                      $extraClass = $isCurrent ? $stepInfo['extraClass'] : '';
+                    ?>
+                    <li
+                      class="report-progress-step <?= e($stateClass . $extraClass) ?>"
+                      <?= $isCurrent ? 'aria-current="step"' : '' ?>
+                    >
+                      <span class="step-node" aria-hidden="true"><?= $isCompleted ? '&#10003;' : e((string) $stepNum) ?></span>
+                      <span class="step-label"><?= e($stepInfo['label']) ?></span>
+                    </li>
+                  <?php endforeach; ?>
+                </ol>
               </div>
 
               <div class="report-price-compare">
@@ -216,8 +269,18 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
                 </div>
               <?php endif; ?>
 
-              <?php if (!empty($rep['station_response']) || !empty($rep['bplo_notes'])): ?>
+              <?php if (
+                  !empty($rep['station_response'])
+                  || !empty($rep['bplo_notes'])
+                  || ($canonicalStatus === DISCREPANCY_STATUS_DISMISSED && $closureReason !== '')
+              ): ?>
                 <div class="report-responses-grid">
+                  <?php if ($canonicalStatus === DISCREPANCY_STATUS_DISMISSED && $closureReason !== ''): ?>
+                    <div class="response-callout response-dismissal" role="note">
+                      <strong>BPLO Dismissal / Closure Reason</strong>
+                      <p><?= nl2br(e($closureReason)) ?></p>
+                    </div>
+                  <?php endif; ?>
                   <?php if (!empty($rep['station_response'])): ?>
                     <div class="response-callout response-station">
                       <strong>Station Response</strong>

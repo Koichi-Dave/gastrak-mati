@@ -1896,6 +1896,150 @@ body.map-fullscreen-open {
   border-color: #bfdbfe;
 }
 
+.response-dismissal {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.badge-doe {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+/* 4-Stage Discrepancy Progress Stepper */
+.report-progress-wrap {
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  background-color: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.report-progress-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-progress-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.report-progress-step::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 16px);
+  right: calc(-50% + 16px);
+  height: 2px;
+  background-color: #cbd5e1;
+  z-index: 0;
+}
+
+.report-progress-step:last-child::after {
+  display: none;
+}
+
+.report-progress-step.is-completed::after {
+  background-color: #059669;
+}
+
+.step-node {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 2px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #64748b;
+}
+
+.step-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.25;
+}
+
+.report-progress-step.is-completed .step-node {
+  background-color: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.report-progress-step.is-completed .step-label {
+  color: #047857;
+}
+
+.report-progress-step.is-current .step-node {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+.report-progress-step.is-current .step-label {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.report-progress-step.is-current.is-outcome-resolved .step-node {
+  background-color: #059669;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18);
+}
+
+.report-progress-step.is-current.is-outcome-resolved .step-label {
+  color: #047857;
+}
+
+.report-progress-step.is-current.is-outcome-doe .step-node {
+  background-color: #0284c7;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+}
+
+.report-progress-step.is-current.is-outcome-doe .step-label {
+  color: #0369a1;
+}
+
+.report-progress-step.is-current.is-outcome-dismissed .step-node {
+  background-color: #64748b;
+  border-color: #64748b;
+  box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.18);
+}
+
+.report-progress-step.is-current.is-outcome-dismissed .step-label {
+  color: #475569;
+}
+
+@media (max-width: 640px) {
+  .report-progress-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+
+  .report-progress-step::after {
+    display: none;
+  }
+}
+
 .profile-layout {
   display: grid;
   grid-template-columns: 1.4fr 1fr;

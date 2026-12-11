@@ -25,7 +25,7 @@ final class StationProvisioningFactory
     {
         if ($pdo === null) {
             if (!function_exists('getDB')) {
-                require_once dirname(__DIR__, 3) . '/config/database.php';
+                require_once dirname(__DIR__, 4) . '/config/database.php';
             }
             $this->pdo = getDB();
         } else {

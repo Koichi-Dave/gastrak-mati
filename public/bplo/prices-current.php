@@ -9,9 +9,29 @@ declare(strict_types=1);
 use Bplo\Preferences\BploPortalPreferences;
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/fuel_price_history.php';
+require_once dirname(__DIR__, 2) . '/includes/upload_helper.php';
 
 $bploUser = requireBplo();
 $pdo = getDB();
+ensureFuelPriceHistoryColumns($pdo);
+
+if (isset($_GET['board_photo_price_id'])) {
+    $priceId = filter_input(INPUT_GET, 'board_photo_price_id', FILTER_VALIDATE_INT);
+    if ($priceId === false || $priceId === null || $priceId <= 0) {
+        http_response_code(400);
+        exit('Invalid price ID.');
+    }
+    $photoStmt = $pdo->prepare(
+        'SELECT COALESCE(NULLIF(fp.board_photo_path, \'\'), gs.board_photo_path) AS board_photo_path
+         FROM fuel_prices fp
+         INNER JOIN gasoline_stations gs ON gs.id = fp.station_id
+         WHERE fp.id = :id
+         LIMIT 1'
+    );
+    $photoStmt->execute([':id' => $priceId]);
+    streamStoredBoardPhoto((string) ($photoStmt->fetchColumn() ?: ''));
+}
 
 $pageTitle = 'Current Fuel Prices';
 $activeNav = 'prices-current';
@@ -67,6 +87,7 @@ $whereSql = 'WHERE ' . implode(' AND ', $conditions);
 $stmt = $pdo->prepare(
     'SELECT fp.id, fp.station_id, fp.fuel_type_id, fp.price, fp.previous_price, fp.price_change,
             fp.effective_at, fp.created_at AS submitted_at, fp.notes,
+            COALESCE(NULLIF(fp.board_photo_path, \'\'), gs.board_photo_path) AS board_photo_path,
             gs.station_name, gs.barangay, gs.address,
             ft.name AS fuel_name, ft.code AS fuel_code,
             sa.full_name AS manager_name
@@ -253,8 +274,8 @@ require __DIR__ . '/_layout_top.php';
                 <td>
                   <div style="display:flex; gap:4px; flex-wrap:wrap;">
                     <a class="btn btn-secondary" href="<?= e(BASE_URL . '/bplo/station-profile.php?id=' . (int) $p['station_id']) ?>" style="font-size:0.75rem; padding:3px 8px;">View Profile</a>
-                    <?php if ($p['notes'] !== null && preg_match('/\.(jpg|jpeg|png|webp)$/i', $p['notes'])): ?>
-                      <button class="btn btn-secondary" type="button" style="font-size:0.75rem; padding:3px 8px;" onclick="showPhoto('<?= e($p['notes']) ?>', '<?= e($p['station_name']) ?> - <?= e($p['fuel_name']) ?>')">View Photo</button>
+                    <?php if (!empty($p['board_photo_path']) && resolveStoredBoardPhoto((string) $p['board_photo_path']) !== null): ?>
+                      <button class="btn btn-secondary" type="button" style="font-size:0.75rem; padding:3px 8px;" onclick="showPhoto('<?= e(BASE_URL . '/bplo/prices-current.php?board_photo_price_id=' . (int) $p['id']) ?>', '<?= e($p['station_name']) ?> - <?= e($p['fuel_name']) ?>')">View Photo</button>
                     <?php endif; ?>
                   </div>
                 </td>

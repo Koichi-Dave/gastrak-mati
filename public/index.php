@@ -50,8 +50,7 @@ $stationSql = '
         gs.contact_number,
         gs.operating_hours,
         gs.operating_status,
-        gs.stock_status,
-        gs.board_photo_path
+        gs.stock_status
     FROM gasoline_stations gs
     WHERE gs.is_active = 1
     ORDER BY gs.station_name ASC

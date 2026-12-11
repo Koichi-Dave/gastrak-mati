@@ -25,12 +25,10 @@ $pageTitle = 'Discrepancy Reports';
 $activeNav = 'discrepancies';
 
 $errors = [];
-$success = null;
 $viewId = filter_input(INPUT_GET, 'view', FILTER_VALIDATE_INT);
 
 // ---------- Filters (list view) ----------
 $search = trim((string) ($_GET['search'] ?? ''));
-$statusFilter = (string) ($_GET['status'] ?? 'all');
 $stationFilter = (string) ($_GET['station_id'] ?? '');
 $dateFrom = trim((string) ($_GET['date_from'] ?? ''));
 $dateTo = trim((string) ($_GET['date_to'] ?? ''));
@@ -45,7 +43,6 @@ if ((string) ($_GET['status'] ?? 'all') === 'all' || !isValidCanonicalDiscrepanc
 
 // ---------- Detail view: 6-section dossier ----------
 $report = null;
-$motorist = null;
 $station = null;
 $fuelType = null;
 $assignedBplo = null;
@@ -332,10 +329,6 @@ require __DIR__ . '/_layout_top.php';
         <?php endforeach; ?>
       </ul>
     </div>
-  <?php endif; ?>
-
-  <?php if ($success !== null): ?>
-    <div class="alert alert-success" role="status"><?= e($success) ?></div>
   <?php endif; ?>
 
   <?php if ($report === null && $viewId !== false && $viewId !== null && $viewId > 0): ?>

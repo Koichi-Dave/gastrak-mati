@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
+
 if (
     PHP_SAPI !== 'cli'
     && isset($_SERVER['SCRIPT_FILENAME'])
@@ -142,14 +144,16 @@ function stockStatusMeta(string $status): array
 
 function reportStatusMeta(string $status): array
 {
-    return match ($status) {
-        'pending'                 => ['label' => 'Pending Review', 'class' => 'badge-warning'],
-        'under_review'            => ['label' => 'Under Review', 'class' => 'badge-info'],
-        'clarification_requested' => ['label' => 'Clarification Requested', 'class' => 'badge-warning'],
-        'verified'                => ['label' => 'Verified', 'class' => 'badge-danger'],
-        'resolved'                => ['label' => 'Resolved', 'class' => 'badge-success'],
-        'dismissed'               => ['label' => 'Dismissed', 'class' => 'badge-neutral'],
-        default                   => ['label' => ucfirst(str_replace('_', ' ', $status)), 'class' => 'badge-neutral'],
+    $canonical = normalizeDiscrepancyStatus($status);
+
+    return match ($canonical) {
+        DISCREPANCY_STATUS_SUBMITTED         => ['label' => DISCREPANCY_STATUS_SUBMITTED,         'class' => 'badge-warning'],
+        DISCREPANCY_STATUS_UNDER_REVIEW      => ['label' => DISCREPANCY_STATUS_UNDER_REVIEW,      'class' => 'badge-info'],
+        DISCREPANCY_STATUS_CONTACTED_STATION => ['label' => DISCREPANCY_STATUS_CONTACTED_STATION, 'class' => 'badge-warning'],
+        DISCREPANCY_STATUS_RESOLVED          => ['label' => DISCREPANCY_STATUS_RESOLVED,          'class' => 'badge-success'],
+        DISCREPANCY_STATUS_REFERRED_TO_DOE   => ['label' => DISCREPANCY_STATUS_REFERRED_TO_DOE,   'class' => 'badge-doe'],
+        DISCREPANCY_STATUS_DISMISSED         => ['label' => DISCREPANCY_STATUS_DISMISSED,         'class' => 'badge-neutral'],
+        default                              => ['label' => $canonical,                           'class' => 'badge-neutral'],
     };
 }
 

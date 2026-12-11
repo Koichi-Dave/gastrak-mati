@@ -328,6 +328,32 @@ function getLoginLockoutRemainingMinutes(?array $lockInfo): int
 }
 
 /**
+ * Clear rate-limit lockout records across all IPs for an account email + role.
+ * Called when an administrator unlocks an account or issues a temporary password reset.
+ */
+function clearLoginRateLimitForAccount(PDO $pdo, string $email, string $role): void
+{
+    $normalizedEmail = normalizeLoginEmail($email);
+    if ($normalizedEmail === '') {
+        return;
+    }
+    $safeRole = in_array($role, ['bplo', 'station_manager'], true) ? $role : 'bplo';
+
+    try {
+        $stmt = $pdo->prepare(
+            'DELETE FROM login_attempts
+             WHERE email = :email AND role = :role'
+        );
+        $stmt->execute([
+            ':email' => $normalizedEmail,
+            ':role'  => $safeRole,
+        ]);
+    } catch (Throwable) {
+        // Ignore if login_attempts has not been migrated yet on an older environment.
+    }
+}
+
+/**
  * Require an authenticated BPLO user.
  * Enforces mandatory password-change gate unless $allowPasswordGate is true.
  */

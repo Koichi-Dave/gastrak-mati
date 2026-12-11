@@ -84,6 +84,7 @@ if (isPost() && isset($_POST['action_reset_station_password'])) {
                 ':account_id'    => (int) $account['id'],
                 ':station_id'    => $stationId,
             ]);
+            clearLoginRateLimitForAccount($pdo, (string) $account['email'], 'station_manager');
 
             logActivity(
                 $pdo,

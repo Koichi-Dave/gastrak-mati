@@ -44,64 +44,6 @@ function notifyStationDiscrepancy(
 }
 
 /**
- * Send/queue a Gmail clarification prompt from BPLO to a station regarding a discrepancy report.
- * Never exposes motorist details in the email or notification body.
- */
-function sendGmailClarificationPrompt(
-    PDO $pdo,
-    int $stationId,
-    int $reportId,
-    string $stationEmail,
-    string $referenceCode,
-    string $promptMessage
-): bool {
-    $title = sprintf('BPLO Clarification Request (%s)', $referenceCode);
-
-    // TODO: Wire PHPMailer / Gmail SMTP credentials via .env to send outbound email to $stationEmail.
-    $emailDispatched = 0;
-
-    $stmt = $pdo->prepare(
-        'INSERT INTO notifications
-            (recipient_type, recipient_id, notification_type, title, message, related_report_id, is_read, email_sent)
-         VALUES
-            (\'station\', :station_id, \'clarification_prompt\', :title, :message, :report_id, 0, :email_sent)'
-    );
-
-    return $stmt->execute([
-        ':station_id' => $stationId,
-        ':title'      => $title,
-        ':message'    => trim($promptMessage),
-        ':report_id'  => $reportId,
-        ':email_sent' => $emailDispatched,
-    ]);
-}
-
-/**
- * Send a weekly fuel price update reminder to an outdated or due station.
- */
-function sendWeeklyPriceReminder(PDO $pdo, int $stationId, int $daysSinceUpdate): bool
-{
-    $title = 'Weekly Fuel Price Update Reminder';
-    $message = sprintf(
-        'Your posted fuel prices were last updated %d day(s) ago. Please review and confirm your current pump rates in GasTrak Mati.',
-        max(0, $daysSinceUpdate)
-    );
-
-    $stmt = $pdo->prepare(
-        'INSERT INTO notifications
-            (recipient_type, recipient_id, notification_type, title, message, related_report_id, is_read, email_sent)
-         VALUES
-            (\'station\', :station_id, \'weekly_reminder\', :title, :message, NULL, 0, 0)'
-    );
-
-    return $stmt->execute([
-        ':station_id' => $stationId,
-        ':title'      => $title,
-        ':message'    => $message,
-    ]);
-}
-
-/**
  * Publish a station-only BPLO announcement and fan out in-app notifications.
  * Returns the number of station notifications created.
  */

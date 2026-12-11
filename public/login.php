@@ -138,18 +138,17 @@ if (isPost()) {
     } elseif ($emailInput === '' || $password === '') {
         $error = 'Please enter both your email address and password.';
     } else {
-        // --- Server-side rate limit (email + IP + role) before any credential check ---
-        $pdo = getDB();
-        $clientIp = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-        $rateLimitRole = ($selectedRole === 'station') ? 'station_manager' : 'bplo';
-        $rateLimit = checkLoginRateLimit($pdo, $emailInput, $clientIp, $rateLimitRole);
+        try {
+            // --- Server-side rate limit (email + IP + role) before any credential check ---
+            $pdo = getDB();
+            $clientIp = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+            $rateLimitRole = ($selectedRole === 'station') ? 'station_manager' : 'bplo';
+            $rateLimit = checkLoginRateLimit($pdo, $emailInput, $clientIp, $rateLimitRole);
 
-        if ($rateLimit !== null) {
-            $mins = getLoginLockoutRemainingMinutes($rateLimit);
-            $error = "Too many failed login attempts from this address. Try again in {$mins} minute(s).";
-        } else {
-            try {
-            if ($selectedRole === 'bplo') {
+            if ($rateLimit !== null) {
+                $mins = getLoginLockoutRemainingMinutes($rateLimit);
+                $error = "Too many failed login attempts from this address. Try again in {$mins} minute(s).";
+            } elseif ($selectedRole === 'bplo') {
                 $stmt = $pdo->prepare(
                     'SELECT id, full_name, email, password_hash, role, must_change_password, is_active,
                             failed_login_attempts, locked_until
@@ -162,7 +161,14 @@ if (isPost()) {
 
                 $allowedBploRoles = ['super_admin', 'inspector', 'analyst'];
                 if (!$user || !in_array((string) $user['role'], $allowedBploRoles, true)) {
-                    $error = 'Invalid email or password.';
+                    recordLoginAttempt($pdo, $emailInput, $clientIp, $rateLimitRole, false);
+                    $postFailLock = checkLoginRateLimit($pdo, $emailInput, $clientIp, $rateLimitRole);
+                    if ($postFailLock !== null) {
+                        $mins = getLoginLockoutRemainingMinutes($postFailLock);
+                        $error = "Too many failed login attempts from this address. Try again in {$mins} minute(s).";
+                    } else {
+                        $error = 'Invalid email or password.';
+                    }
                 } elseif (isAccountLocked($user)) {
                     $mins = getRemainingLockoutMinutes($user);
                     $error = "Too many failed attempts. Account locked for {$mins} minute(s).";
@@ -239,7 +245,14 @@ if (isPost()) {
                 $account = $stmt->fetch();
 
                 if (!$account) {
-                    $error = 'Invalid email or password.';
+                    recordLoginAttempt($pdo, $emailInput, $clientIp, $rateLimitRole, false);
+                    $postFailLock = checkLoginRateLimit($pdo, $emailInput, $clientIp, $rateLimitRole);
+                    if ($postFailLock !== null) {
+                        $mins = getLoginLockoutRemainingMinutes($postFailLock);
+                        $error = "Too many failed login attempts from this address. Try again in {$mins} minute(s).";
+                    } else {
+                        $error = 'Invalid email or password.';
+                    }
                 } elseif (isAccountLocked($account)) {
                     $mins = getRemainingLockoutMinutes($account);
                     $error = "Too many failed attempts. Account locked for {$mins} minute(s).";
@@ -296,7 +309,6 @@ if (isPost()) {
         } catch (Throwable) {
             $error = 'Unable to connect to the database. Verify .env and MySQL setup.';
         }
-    }   // close rate-limit check else block
     }
 }
 

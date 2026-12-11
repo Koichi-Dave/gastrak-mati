@@ -59,7 +59,6 @@ $hasIsActiveCol = in_array('is_active', $bploCols, true);
 $hasRoleCol = in_array('role', $bploCols, true);
 $hasCreatedByCol = in_array('created_by', $bploCols, true);
 $hasFailedLoginCol = in_array('failed_login_attempts', $bploCols, true);
-$hasFailedShortCol = in_array('failed_attempts', $bploCols, true);
 
 $isRowActive = static function (array $row) use ($hasStatusCol, $hasIsActiveCol): bool {
     if ($hasStatusCol && isset($row['status'])) {
@@ -242,12 +241,10 @@ if (isPost()) {
                 if ($hasFailedLoginCol) {
                     $setParts[] = 'failed_login_attempts = 0';
                 }
-                if ($hasFailedShortCol) {
-                    $setParts[] = 'failed_attempts = 0';
-                }
 
                 $updateStmt = $pdo->prepare('UPDATE bplo_users SET ' . implode(', ', $setParts) . ' WHERE id = :id');
                 $updateStmt->execute([':id' => $targetId]);
+                clearLoginRateLimitForAccount($pdo, (string) $target['email'], 'bplo');
 
                 logActivity(
                     $pdo,
@@ -284,15 +281,13 @@ if (isPost()) {
                 if ($hasFailedLoginCol) {
                     $setParts[] = 'failed_login_attempts = 0';
                 }
-                if ($hasFailedShortCol) {
-                    $setParts[] = 'failed_attempts = 0';
-                }
 
                 $updateStmt = $pdo->prepare('UPDATE bplo_users SET ' . implode(', ', $setParts) . ' WHERE id = :id');
                 $updateStmt->execute([
                     ':password_hash' => $passwordHash,
                     ':id'            => $targetId,
                 ]);
+                clearLoginRateLimitForAccount($pdo, (string) $target['email'], 'bplo');
 
                 logActivity(
                     $pdo,
@@ -441,7 +436,7 @@ require __DIR__ . '/_layout_top.php';
               $mustChange = !empty($row['must_change_password']);
               $lockedUntil = $row['locked_until'] ?? null;
               $isLockedNow = !empty($lockedUntil) && strtotime((string) $lockedUntil) > time();
-              $failedAttempts = (int) ($row['failed_login_attempts'] ?? $row['failed_attempts'] ?? 0);
+              $failedAttempts = (int) ($row['failed_login_attempts'] ?? 0);
               $lastLogin = $row['last_login_at'] ?? null;
             ?>
             <tr>

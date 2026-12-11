@@ -7,9 +7,28 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/fuel_price_history.php';
+require_once dirname(__DIR__, 2) . '/includes/upload_helper.php';
 
 $bploUser = requireBplo();
 $pdo = getDB();
+ensureFuelPriceHistoryColumns($pdo);
+
+if (isset($_GET['board_photo_id'])) {
+    $priceId = filter_input(INPUT_GET, 'board_photo_id', FILTER_VALIDATE_INT);
+    if ($priceId === false || $priceId === null || $priceId <= 0) {
+        http_response_code(400);
+        exit('Invalid price ID.');
+    }
+    $photoStmt = $pdo->prepare(
+        'SELECT board_photo_path
+         FROM fuel_prices
+         WHERE id = :id
+         LIMIT 1'
+    );
+    $photoStmt->execute([':id' => $priceId]);
+    streamStoredBoardPhoto((string) ($photoStmt->fetchColumn() ?: ''));
+}
 
 $pageTitle = 'Price Submission History';
 $activeNav = 'prices-history';
@@ -45,7 +64,7 @@ $whereSql = $conditions !== [] ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
 $stmt = $pdo->prepare(
     'SELECT fp.id, fp.station_id, fp.fuel_type_id, fp.price, fp.previous_price, fp.price_change,
-            fp.effective_at, fp.created_at AS submitted_at, fp.notes,
+            fp.effective_at, fp.created_at AS submitted_at, fp.notes, fp.board_photo_path,
             gs.station_name, gs.barangay, gs.address,
             ft.name AS fuel_name, ft.code AS fuel_code,
             sa.full_name AS manager_name
@@ -183,8 +202,8 @@ require __DIR__ . '/_layout_top.php';
                 </td>
                 <td style="word-break: normal; overflow-wrap: break-word;"><?= e($row['manager_name'] ?? '—') ?></td>
                 <td>
-                  <?php if ($row['notes'] !== null && preg_match('/\.(jpg|jpeg|png|webp)$/i', $row['notes'])): ?>
-                    <button class="btn btn-secondary" type="button" style="font-size:0.72rem; padding:2px 6px;" onclick="showPhoto('<?= e($row['notes']) ?>', '<?= e($row['station_name']) ?> - <?= e($row['fuel_name']) ?>')">View</button>
+                  <?php if (!empty($row['board_photo_path']) && resolveStoredBoardPhoto((string) $row['board_photo_path']) !== null): ?>
+                    <button class="btn btn-secondary" type="button" style="font-size:0.72rem; padding:2px 6px;" onclick="showPhoto('<?= e(BASE_URL . '/bplo/prices-history.php?board_photo_id=' . (int) $row['id']) ?>', '<?= e($row['station_name']) ?> - <?= e($row['fuel_name']) ?>')">View</button>
                   <?php else: ?>
                     —
                   <?php endif; ?>
