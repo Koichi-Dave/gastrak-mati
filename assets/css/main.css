@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
 :root {
   --navy-900: #102440;
   --navy-800: #1b365d;
@@ -21,7 +23,7 @@
 
   --radius: 6px;
   --shadow-sm: 0 1px 2px rgba(16, 36, 64, 0.08);
-  --font-sans: "Google Sans", "Product Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 *,

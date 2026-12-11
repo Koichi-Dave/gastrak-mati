@@ -461,7 +461,7 @@ function renderPrintableComplianceReport(
   <title><?= e($reportTitle) ?> — <?= e(APP_NAME) ?> BPLO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --navy: #0f233d;
@@ -475,7 +475,7 @@ function renderPrintableComplianceReport(
     }
     * { box-sizing: border-box; }
     body {
-      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
       color: var(--text);
       margin: 0;
       padding: 20px 16px 36px;

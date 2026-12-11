@@ -537,7 +537,7 @@ $extraScripts = <<<HTML
   ctx.clearRect(0, 0, width, height);
   ctx.strokeStyle = '#d6dde6';
   ctx.fillStyle = '#5a6778';
-  ctx.font = '11px Segoe UI, Arial, sans-serif';
+  ctx.font = '11px Manrope, Segoe UI, Arial, sans-serif';
 
   for (var g = 0; g <= 4; g++) {
     var gy = padTop + (plotH * g) / 4;

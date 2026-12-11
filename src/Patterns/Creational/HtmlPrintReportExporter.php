@@ -35,10 +35,13 @@ final class HtmlPrintReportExporter implements ReportExporterInterface
         echo "  <meta charset=\"UTF-8\">\n";
         echo "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n";
         echo "  <title>{$safeTitle} — GasTrak Mati</title>\n";
+        echo "  <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n";
+        echo "  <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n";
+        echo "  <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap\">\n";
         echo "  <style>\n";
         echo "    :root { --navy: #1B365D; --border: #CBD5E1; --muted: #475569; --bg-alt: #F8FAFC; }\n";
         echo "    * { box-sizing: border-box; }\n";
-        echo "    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0F172A; margin: 24px; line-height: 1.45; }\n";
+        echo "    body { font-family: 'Manrope', 'Segoe UI', Arial, sans-serif; color: #0F172A; margin: 24px; line-height: 1.45; }\n";
         echo "    .report-header { border-bottom: 3px solid var(--navy); padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }\n";
         echo "    .report-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--navy); font-weight: 700; }\n";
         echo "    h1 { margin: 4px 0 0; font-size: 20px; color: var(--navy); }\n";

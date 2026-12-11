@@ -83,8 +83,8 @@ if ($formatInput !== '') {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Export Reports — <?= e(APP_NAME) ?></title>
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/bplo.css">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css?v=<?= e((string) (@filemtime(ROOT_PATH . '/assets/css/main.css') ?: '1')) ?>">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/bplo.css?v=<?= e((string) (@filemtime(ROOT_PATH . '/assets/css/bplo.css') ?: '1')) ?>">
 </head>
 <body>
   <header class="topbar">
