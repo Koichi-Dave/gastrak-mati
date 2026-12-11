@@ -14,6 +14,8 @@ require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
 $bploUser = requireBplo();
 $pdo = getDB();
 
+$isSuperAdmin = (string) ($bploUser['role'] ?? '') === 'super_admin';
+
 $pageTitle = 'Station Account Management';
 $activeNav = 'station-accounts';
 
@@ -108,6 +110,98 @@ if (isPost() && isset($_POST['action_toggle_status'])) {
     }
 }
 
+// POST: Delete station account (super_admin only, data integrity guarded)
+if (isPost() && isset($_POST['action_delete'])) {
+    if (!$isSuperAdmin) {
+        $errors[] = 'Only a Super Admin can delete station accounts.';
+    } elseif (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $errors[] = 'Invalid security token. Please refresh the page and try again.';
+    } else {
+        $stationId = (int) ($_POST['station_id'] ?? 0);
+        $stationName = (string) ($_POST['station_name'] ?? '');
+        $managerEmail = (string) ($_POST['manager_email'] ?? '');
+
+        if ($stationId <= 0) {
+            $errors[] = 'Invalid station account deletion request.';
+        } else {
+            try {
+                $pdo->beginTransaction();
+
+                // Check for historical/regulatory records referencing this station
+                $stmt = $pdo->prepare('SELECT COUNT(*) FROM fuel_prices WHERE station_id = :id');
+                $stmt->execute([':id' => $stationId]);
+                $hasFuelPrices = (int) $stmt->fetchColumn() > 0;
+
+                $stmt = $pdo->prepare('SELECT COUNT(*) FROM price_discrepancy_reports WHERE station_id = :id');
+                $stmt->execute([':id' => $stationId]);
+                $hasDiscrepancyReports = (int) $stmt->fetchColumn() > 0;
+
+                $stmt = $pdo->prepare('SELECT COUNT(*) FROM station_fuel_types WHERE station_id = :id');
+                $stmt->execute([':id' => $stationId]);
+                $hasStationFuelTypes = (int) $stmt->fetchColumn() > 0;
+
+                $stmt = $pdo->prepare('SELECT COUNT(*) FROM announcements WHERE target_station_id = :id');
+                $stmt->execute([':id' => $stationId]);
+                $hasAnnouncements = (int) $stmt->fetchColumn() > 0;
+
+                if ($hasFuelPrices || $hasDiscrepancyReports || $hasStationFuelTypes || $hasAnnouncements) {
+                    $pdo->rollBack();
+                    $errors[] = 'Cannot delete station account for "' . e($stationName) . '" (' . e($managerEmail) . '): historical fuel price submissions, discrepancy reports, or other regulatory records exist. Use "Set Inactive" instead to preserve historical data.';
+                } else {
+                    // Fetch account email for login_attempts cleanup
+                    $acctRow = $pdo->prepare('SELECT email FROM station_accounts WHERE station_id = :id LIMIT 1');
+                    $acctRow->execute([':id' => $stationId]);
+                    $acct = $acctRow->fetch();
+                    $acctEmail = $acct ? (string) ($acct['email'] ?? '') : '';
+
+                    // Delete the station_accounts record
+                    $delAcct = $pdo->prepare('DELETE FROM station_accounts WHERE station_id = :id');
+                    $delAcct->execute([':id' => $stationId]);
+
+                    // Delete placeholder gasoline_stations record only if un-onboarded and unreferenced
+                    $stationRow = $pdo->prepare('SELECT onboarding_completed FROM gasoline_stations WHERE id = :id LIMIT 1');
+                    $stationRow->execute([':id' => $stationId]);
+                    $station = $stationRow->fetch();
+                    $onboarded = $station ? (int) ($station['onboarding_completed'] ?? 0) : 0;
+
+                    if (!$onboarded) {
+                        $delStation = $pdo->prepare('DELETE FROM gasoline_stations WHERE id = :id');
+                        $delStation->execute([':id' => $stationId]);
+                    }
+
+                    // Cleanup login_attempts rows for this account's email
+                    if ($acctEmail !== '') {
+                        $pdo->prepare('DELETE FROM login_attempts WHERE email = :email')
+                            ->execute([':email' => $acctEmail]);
+                    }
+
+                    logActivity(
+                        $pdo,
+                        'bplo_user',
+                        (int) $bploUser['id'],
+                        'Deleted Station Account',
+                        sprintf(
+                            'Deleted station account #%d ("%s", email: %s).%s',
+                            $stationId,
+                            $stationName,
+                            $acctEmail,
+                            $onboarded ? '' : ' Placeholder station record also removed.'
+                        )
+                    );
+
+                    $pdo->commit();
+                    $success = sprintf('Station account for "%s" (%s) deleted successfully.', $stationName, $acctEmail);
+                }
+            } catch (Throwable) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                $errors[] = 'Unable to delete station account due to a database error.';
+            }
+        }
+    }
+}
+
 $showModal = $provisionAttempted && (($tempPassword !== null && $provisionedEmail !== null) || $errors !== []);
 
 $stationAccounts = $pdo->query(
@@ -189,6 +283,18 @@ require __DIR__ . '/_layout_top.php';
                         Set <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?>
                       </button>
                     </form>
+                    <?php if ($isSuperAdmin): ?>
+                    <form method="post" action="" style="margin:0; display:inline; margin-left:6px;">
+                      <?= csrfField() ?>
+                      <input type="hidden" name="action_delete" value="1">
+                      <input type="hidden" name="station_id" value="<?= (int) $sa['station_id'] ?>">
+                      <input type="hidden" name="station_name" value="<?= e($sa['station_name']) ?>">
+                      <input type="hidden" name="manager_email" value="<?= e($sa['email']) ?>">
+                      <button class="btn btn-secondary" type="submit" style="color:#b91c1c; border-color:#fecaca; white-space: nowrap;" onclick="return confirm(<?= json_encode('Delete station account for "' . $sa['station_name'] . '" (' . $sa['email'] . ')?\n\nThis will permanently remove the account. Historical fuel prices and discrepancy reports will be preserved and the station record will be removed if it has no onboarding data.'); ?>);">
+                        Delete
+                      </button>
+                    </form>
+                    <?php endif; ?>
                   </td>
                 </tr>
               <?php endforeach; ?>
