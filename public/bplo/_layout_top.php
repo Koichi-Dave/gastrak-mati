@@ -16,6 +16,7 @@ if (!isset($bploUser) || !is_array($bploUser)) {
     require_once dirname(__DIR__, 2) . '/includes/auth.php';
     $bploUser = requireBplo();
 }
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 
 $resolvedTitle = isset($pageTitle) && trim((string) $pageTitle) !== ''
     ? (string) $pageTitle
@@ -29,9 +30,10 @@ try {
         $shellPdo = getDB();
         $tblCheck = $shellPdo->query("SHOW TABLES LIKE 'price_discrepancy_reports'");
         if ($tblCheck !== false && $tblCheck->fetchColumn() !== false) {
+            ensureDiscrepancySchema($shellPdo);
             $pendingDiscrepanciesBadge = (int) $shellPdo->query(
                 "SELECT COUNT(*) FROM price_discrepancy_reports
-                 WHERE status IN ('pending', 'under_review', 'clarification_requested', 'verified')"
+                 WHERE status IN ('Submitted', 'Under Review', 'Contacted Station', 'Referred to DOE')"
             )->fetchColumn();
         }
     }

@@ -1173,7 +1173,7 @@ if ($downloadPdfId !== false && $downloadPdfId !== null && $downloadPdfId > 0) {
         )->fetchColumn();
         $openDiscrepanciesCount = (int) $pdo->query(
             "SELECT COUNT(*) FROM price_discrepancy_reports
-             WHERE status IN ('pending', 'under_review', 'clarification_requested', 'verified')"
+             WHERE status IN ('Submitted', 'Under Review', 'Contacted Station', 'Referred to DOE')"
         )->fetchColumn();
 
         logActivity(

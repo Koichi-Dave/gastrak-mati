@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 
 $bploUser = requireBplo();
 
@@ -181,16 +182,17 @@ try {
         $notYetUpdatedCount = $registeredStationsCount;
     }
 
-    // 4. KPI: Pending Discrepancy Reports (open / unclosed statuses across schema variants)
+    // 4. KPI: Pending Discrepancy Reports (open / unclosed canonical statuses)
     if ($hasReports && in_array('status', $reportCols, true)) {
+        ensureDiscrepancySchema($pdo);
         $stmt = $pdo->query(
             "SELECT COUNT(*)
              FROM price_discrepancy_reports
              WHERE status IN (
-                 'pending',
-                 'under_review',
-                 'clarification_requested',
-                 'verified'
+                 'Submitted',
+                 'Under Review',
+                 'Contacted Station',
+                 'Referred to DOE'
              )"
         );
         $pendingReportsCount = (int) $stmt->fetchColumn();

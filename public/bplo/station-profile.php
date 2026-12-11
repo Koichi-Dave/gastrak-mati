@@ -254,71 +254,63 @@ require __DIR__ . '/_layout_top.php';
 
   <!-- Side-by-Side Cards: Section 1 (~62%) & Section 4 (~38%) -->
   <div class="bplo-station-top-grid">
-    <!-- Left Card: 1. Station Information -->
+    <!-- Left Card: Station Information -->
     <section class="bplo-card" aria-label="Station Information">
       <div class="bplo-card-header">
-        <h2 class="bplo-card-title">1. Station Information</h2>
+        <h2 class="bplo-card-title">Station Information</h2>
       </div>
 
       <div class="bplo-station-info-grid">
-        <div class="bplo-station-info-item">
-          <i class="bi bi-building bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Station Name</span>
             <span class="bplo-station-info-val"><?= e($station['station_name']) ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-tag bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Brand</span>
             <span class="bplo-station-info-val"><?= e($station['brand']) ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-geo-alt bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Barangay</span>
             <span class="bplo-station-info-val"><?= e($station['barangay']) ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-telephone bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Contact Number</span>
             <span class="bplo-station-info-val"><?= !empty($station['contact_number']) ? e($station['contact_number']) : '—' ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-signpost-2 bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Street Address</span>
             <span class="bplo-station-info-val"><?= e($station['address']) ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-person bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Operator</span>
             <span class="bplo-station-info-val"><?= e($managerDisplay) ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-card-text bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">BPLO Permit No.</span>
             <span class="bplo-station-info-val"><?= e($station['permit_number']) ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-calendar3 bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Registration Date</span>
             <span class="bplo-station-info-val"><?= e(date('M j, Y', strtotime((string) $station['created_at']))) ?></span>
@@ -341,21 +333,19 @@ require __DIR__ . '/_layout_top.php';
                 href="https://maps.google.com/?q=<?= e($station['latitude'] . ',' . $station['longitude']) ?>"
                 target="_blank"
                 rel="noopener noreferrer"
-              ><i class="bi bi-map" aria-hidden="true" style="margin-right:5px;"></i>Open in Map</a>
+              >Open in Map</a>
             </div>
           <?php endif; ?>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-sign-turn-right bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Along Highway</span>
             <span class="bplo-station-info-val"><?= !empty($station['address']) && stripos((string) $station['address'], 'highway') !== false ? 'Yes' : 'No' ?></span>
           </div>
         </div>
 
-        <div class="bplo-station-info-item">
-          <i class="bi bi-clock bplo-station-info-icon" aria-hidden="true"></i>
+          <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
             <span class="bplo-station-info-label">Operating Hours</span>
             <span class="bplo-station-info-val"><?= e($station['operating_hours']) ?></span>
@@ -371,10 +361,10 @@ require __DIR__ . '/_layout_top.php';
       <?php endif; ?>
     </section>
 
-    <!-- Right Card: 4. Station Account Information -->
+    <!-- Right Card: Station Account Information -->
     <section class="bplo-card" aria-label="Station Account Information">
       <div class="bplo-card-header">
-        <h2 class="bplo-card-title">4. Station Account Information</h2>
+        <h2 class="bplo-card-title">Station Account Information</h2>
       </div>
 
       <?php if ($account === false): ?>
@@ -403,7 +393,7 @@ require __DIR__ . '/_layout_top.php';
             <span class="bplo-account-key">Onboarding Completed:</span>
             <span class="bplo-badge <?= $isOnboarded ? 'badge-active' : 'badge-inactive' ?>">
               <?php if ($isOnboarded): ?>
-                <i class="bi bi-check-circle-fill" aria-hidden="true" style="margin-right:4px;"></i>Yes
+                Yes
               <?php else: ?>
                 No
               <?php endif; ?>
@@ -451,7 +441,7 @@ require __DIR__ . '/_layout_top.php';
   <!-- Section 2: Current Fuel Prices -->
   <section class="bplo-card" aria-label="Current Fuel Prices">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">2. Current Fuel Prices</h2>
+      <h2 class="bplo-card-title">Current Fuel Prices</h2>
     </div>
 
     <?php if ($currentPrices === []): ?>
@@ -497,7 +487,7 @@ require __DIR__ . '/_layout_top.php';
   <!-- Section 3: Fuel Price History -->
   <section class="bplo-card" aria-label="Fuel Price History">
     <div class="bplo-card-header">
-      <h2 class="bplo-card-title">3. Fuel Price History</h2>
+      <h2 class="bplo-card-title">Fuel Price History</h2>
       <form method="get" action="" class="bplo-filter-inline">
         <input type="hidden" name="id" value="<?= (int) $stationId ?>">
         <label class="form-label" for="historyFuelFilter" style="margin:0; font-size:0.84rem;">Filter by Fuel Type:</label>
@@ -508,7 +498,6 @@ require __DIR__ . '/_layout_top.php';
               <option value="<?= (int) $ft['id'] ?>" <?= $historyFuelFilter == (int) $ft['id'] ? 'selected' : '' ?>><?= e($ft['name']) ?></option>
             <?php endforeach; ?>
           </select>
-          <i class="bi bi-funnel bplo-filter-select-icon" aria-hidden="true"></i>
         </div>
       </form>
     </div>

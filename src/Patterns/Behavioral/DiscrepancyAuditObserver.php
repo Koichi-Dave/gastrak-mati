@@ -26,11 +26,13 @@ final class DiscrepancyAuditObserver extends DiscrepancyObserver
     ];
 
     private const ALLOWED_BPLO_STATUSES = [
+        'Submitted',
         'Under Review',
         'Contacted Station',
         'Resolved',
         'Referred to DOE',
-        'Closed',
+        'Dismissed',
+        'pending',
         'under_review',
         'clarification_requested',
         'verified',

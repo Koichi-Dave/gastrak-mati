@@ -960,10 +960,19 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
 }
 
 .badge-inactive,
-.badge-closed {
+.badge-closed,
+.badge-dismissed {
   background-color: #f1f5f9;
   color: #475569;
   border-color: #e2e8f0;
+}
+
+.bplo-field-error {
+  color: #b91c1c;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-top: 5px;
+  display: block;
 }
 
 .badge-outdated {
@@ -2121,6 +2130,24 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
   border-radius: 6px;
   border: 1px solid var(--bplo-border);
   object-fit: contain;
+}
+
+.bplo-evidence-link {
+  display: inline-block;
+  cursor: pointer;
+}
+
+.bplo-evidence-link img {
+  max-width: 100%;
+  max-height: 210px;
+  border-radius: 6px;
+  border: 1px solid var(--bplo-border);
+  object-fit: contain;
+}
+
+.bplo-evidence-link:hover img {
+  border-color: var(--bplo-gold);
+  opacity: 0.92;
 }
 
 .bplo-findings-list {

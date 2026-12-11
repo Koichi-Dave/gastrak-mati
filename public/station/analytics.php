@@ -8,11 +8,13 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 require_once __DIR__ . '/_layout.php';
 
 $station = requireStation();
 $stationId = (int) $station['station_id'];
 $pdo = getDB();
+ensureDiscrepancySchema($pdo);
 
 function stationAnalyticsRenderTrend(array $points, string $title): string
 {
@@ -258,13 +260,17 @@ $discrepancyTotal = 0;
 $discrepancyRecent = 0;
 $openDiscrepancies = 0;
 foreach ($discrepancyStmt->fetchAll() as $row) {
-    $status = (string) $row['status'];
+    $status = normalizeDiscrepancyStatus((string) $row['status']);
     $total = (int) $row['total'];
     $recent = (int) $row['recent'];
-    $discrepancyStatuses[$status] = ['total' => $total, 'recent' => $recent];
+    if (!isset($discrepancyStatuses[$status])) {
+        $discrepancyStatuses[$status] = ['total' => 0, 'recent' => 0];
+    }
+    $discrepancyStatuses[$status]['total'] += $total;
+    $discrepancyStatuses[$status]['recent'] += $recent;
     $discrepancyTotal += $total;
     $discrepancyRecent += $recent;
-    if (in_array($status, ['pending', 'under_review', 'clarification_requested'], true)) {
+    if (in_array($status, [DISCREPANCY_STATUS_SUBMITTED, DISCREPANCY_STATUS_UNDER_REVIEW, DISCREPANCY_STATUS_CONTACTED_STATION], true)) {
         $openDiscrepancies += $total;
     }
 }
@@ -301,14 +307,7 @@ foreach ($comparisonStmt->fetchAll() as $row) {
     }
 }
 
-$discrepancyLabels = [
-    'pending' => 'Pending',
-    'under_review' => 'Under Review',
-    'clarification_requested' => 'Clarification Requested',
-    'verified' => 'Verified',
-    'resolved' => 'Resolved',
-    'dismissed' => 'Dismissed',
-];
+$discrepancyLabels = array_combine(canonicalDiscrepancyStatuses(), canonicalDiscrepancyStatuses());
 $flash = getFlash();
 $unreadCount = stationUnreadCount($pdo, $stationId);
 

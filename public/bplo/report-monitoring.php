@@ -11,43 +11,31 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 
 $bploUser = requireBplo();
 $pdo = getDB();
+ensureDiscrepancySchema($pdo);
 
 $pageTitle = 'Report Monitoring';
 $activeNav = 'report-monitoring';
 
-// ---------- Spec status mapping (schema ENUM values: pending, under_review, clarification_requested, verified, resolved, dismissed) ----------
-$specStatuses = [
-    'Submitted'         => 'pending',
-    'Under Review'      => 'under_review',
-    'Contacted Station' => 'clarification_requested',
-    'Resolved'          => 'resolved',
-    'Referred to DOE'   => 'verified',
-    'Closed'            => 'dismissed',
-];
-$schemaToSpec = [
-    'pending'                 => 'Submitted',
-    'under_review'            => 'Under Review',
-    'clarification_requested' => 'Contacted Station',
-    'resolved'                => 'Resolved',
-    'verified'                => 'Referred to DOE',
-    'dismissed'               => 'Closed',
+$canonicalStatuses = canonicalDiscrepancyStatuses();
+$badgeClassMap = [
+    DISCREPANCY_STATUS_SUBMITTED         => 'badge-submitted',
+    DISCREPANCY_STATUS_UNDER_REVIEW      => 'badge-under-review',
+    DISCREPANCY_STATUS_CONTACTED_STATION => 'badge-contacted-station',
+    DISCREPANCY_STATUS_RESOLVED          => 'badge-resolved',
+    DISCREPANCY_STATUS_REFERRED_TO_DOE   => 'badge-referred-doe',
+    DISCREPANCY_STATUS_DISMISSED         => 'badge-dismissed',
 ];
 
-function rmSchemaToSpec(string $schemaStatus): string
-{
-    global $schemaToSpec;
-    return $schemaToSpec[$schemaStatus] ?? $schemaStatus;
-}
-
-// ---------- KPI counts by status ----------
+// ---------- KPI counts by canonical status ----------
 $statusCounts = [];
-foreach ($specStatuses as $specName => $schemaStatus) {
+foreach ($canonicalStatuses as $canonicalStatus) {
     $stmt = $pdo->prepare('SELECT COUNT(*) FROM price_discrepancy_reports WHERE status = :status');
-    $stmt->execute([':status' => $schemaStatus]);
-    $statusCounts[$specName] = (int) $stmt->fetchColumn();
+    $stmt->execute([':status' => $canonicalStatus]);
+    $statusCounts[$canonicalStatus] = (int) $stmt->fetchColumn();
 }
 
 $totalReports = array_sum($statusCounts);
@@ -68,7 +56,7 @@ $recentStmt = $pdo->prepare(
 $recentStmt->execute();
 $recentReports = $recentStmt->fetchAll();
 foreach ($recentReports as &$r) {
-    $r['status_spec'] = rmSchemaToSpec((string) $r['status']);
+    $r['status_spec'] = normalizeDiscrepancyStatus((string) $r['status']);
 }
 unset($r);
 
@@ -76,7 +64,7 @@ unset($r);
 $stationStmt = $pdo->prepare(
     'SELECT s.station_name, s.brand, s.barangay,
             COUNT(r.id) AS report_count,
-            SUM(CASE WHEN r.status = \'pending\' THEN 1 ELSE 0 END) AS pending_count
+            SUM(CASE WHEN r.status = \'Submitted\' THEN 1 ELSE 0 END) AS pending_count
      FROM gasoline_stations s
      LEFT JOIN price_discrepancy_reports r ON r.station_id = s.id
      GROUP BY s.id, s.station_name, s.brand, s.barangay
@@ -142,10 +130,10 @@ require __DIR__ . '/_layout_top.php';
         <div class="bplo-kpi-value"><?= e((string) $statusCounts['Referred to DOE']) ?></div>
         <div class="bplo-kpi-sub">Referred to Department of Energy</div>
       </div>
-      <div class="bplo-kpi-card<?= $statusCounts['Closed'] > 0 ? ' is-danger' : '' ?>">
-        <div class="bplo-kpi-label">Closed</div>
-        <div class="bplo-kpi-value"><?= e((string) $statusCounts['Closed']) ?></div>
-        <div class="bplo-kpi-sub">Case closed / dismissed</div>
+      <div class="bplo-kpi-card<?= $statusCounts['Dismissed'] > 0 ? ' is-danger' : '' ?>">
+        <div class="bplo-kpi-label">Dismissed</div>
+        <div class="bplo-kpi-value"><?= e((string) $statusCounts['Dismissed']) ?></div>
+        <div class="bplo-kpi-sub">Case closed as dismissed</div>
       </div>
     </div>
 
@@ -190,7 +178,7 @@ require __DIR__ . '/_layout_top.php';
                   <td><?= e($r['station_name']) ?></td>
                   <td><?= e($r['motorist_name'] ?? '—') ?></td>
                   <td>
-                    <span class="bplo-badge badge-under-review"><?= e($r['status_spec']) ?></span>
+                    <span class="bplo-badge <?= e($badgeClassMap[(string) $r['status_spec']] ?? 'badge-under-review') ?>"><?= e($r['status_spec']) ?></span>
                   </td>
                   <td><?= e($r['assigned_bplo_name'] ?? 'Unassigned') ?></td>
                   <td><?= e(date('M j, Y g:i A', strtotime($r['created_at']))) ?></td>
@@ -221,7 +209,7 @@ require __DIR__ . '/_layout_top.php';
                 <th style="width:14%;">Brand</th>
                 <th style="width:20%;">Barangay</th>
                 <th style="width:12%;">Total Reports</th>
-                <th style="width:14%;">Pending</th>
+                <th style="width:14%;">Submitted</th>
               </tr>
             </thead>
             <tbody>

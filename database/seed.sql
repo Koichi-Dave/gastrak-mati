@@ -106,10 +106,11 @@ INSERT INTO `fuel_prices` (`station_id`, `fuel_type_id`, `price`, `previous_pric
 -- ---------------------------------------------------------------------------
 INSERT INTO `price_discrepancy_reports` (
   `reference_code`, `motorist_id`, `station_id`, `fuel_type_id`,
-  `reported_price`, `posted_price`, `description`, `status`, `assigned_bplo_user_id`
+  `reported_price`, `posted_price`, `description`, `status`, `closure_reason`, `assigned_bplo_user_id`, `resolved_at`
 ) VALUES
-('RPT-2026-0001', 1, 3, 2, 64.50, 63.15, 'Pump display showed PHP 64.50/L for RON 95 while online board shows PHP 63.15/L.', 'pending', 2),
-('RPT-2026-0002', 1, 2, 4, 58.90, 58.30, 'Discrepancy observed on Lane 2 diesel meter.', 'clarification_requested', 2);
+('RPT-2026-0001', 1, 3, 2, 64.50, 63.15, 'Pump display showed PHP 64.50/L for RON 95 while online board shows PHP 63.15/L.', 'Submitted', NULL, 2, NULL),
+('RPT-2026-0002', 1, 2, 4, 58.90, 58.30, 'Discrepancy observed on Lane 2 diesel meter.', 'Contacted Station', NULL, 2, NULL),
+('RPT-2026-0003', 1, 1, 1, 61.80, 61.25, 'Customer noted temporary display glare near lane 1 pump price sign.', 'Dismissed', 'On-site BPLO check confirmed physical pump rate and signage matched the posted PHP 61.25/L price.', 2, NOW());
 
 -- ---------------------------------------------------------------------------
 -- Sample BPLO Announcement & Station Notifications

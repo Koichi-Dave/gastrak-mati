@@ -15,9 +15,11 @@ use GasTrak\Patterns\Behavioral\DiscrepancySubject;
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 
 $bploUser = requireBplo();
 $pdo = getDB();
+ensureDiscrepancySchema($pdo);
 
 $pageTitle = 'Discrepancy Reports';
 $activeNav = 'discrepancies';
@@ -33,44 +35,13 @@ $stationFilter = (string) ($_GET['station_id'] ?? '');
 $dateFrom = trim((string) ($_GET['date_from'] ?? ''));
 $dateTo = trim((string) ($_GET['date_to'] ?? ''));
 
-// ---------- Spec status mapping (schema ENUM values: pending, under_review, clarification_requested, verified, resolved, dismissed) ----------
-// Spec-facing labels (exact): Submitted, Under Review, Contacted Station, Resolved, Referred to DOE, Closed.
-// 'Closed' is persisted as schema value 'dismissed'; there is no separate 'Dismissed' spec status.
-$specStatuses = [
-    'Submitted'      => 'pending',
-    'Under Review'   => 'under_review',
-    'Contacted Station' => 'clarification_requested',
-    'Resolved'       => 'resolved',
-    'Referred to DOE' => 'verified',
-    'Closed'         => 'dismissed',
-];
-$schemaToSpec = [
-    'pending'             => 'Submitted',
-    'under_review'        => 'Under Review',
-    'clarification_requested' => 'Contacted Station',
-    'resolved'            => 'Resolved',
-    'verified'            => 'Referred to DOE',
-    'dismissed'           => 'Closed',
-];
+// ---------- Canonical statuses ----------
+$canonicalStatuses = canonicalDiscrepancyStatuses();
 
-function specToSchema(string $specStatus): string
-{
-    global $specStatuses;
-    return $specStatuses[$specStatus] ?? 'pending';
-}
-
-function schemaToSpec(string $schemaStatus): string
-{
-    global $schemaToSpec;
-    return $schemaToSpec[$schemaStatus] ?? $schemaStatus;
-}
-
-$validSchemaStatuses = array_values($specStatuses);
-$statusFilterSpec = (string) ($_GET['status'] ?? 'all');
-if ($statusFilterSpec !== 'all' && !array_key_exists($statusFilterSpec, $specStatuses)) {
+$statusFilterSpec = normalizeDiscrepancyStatus((string) ($_GET['status'] ?? 'all'));
+if ((string) ($_GET['status'] ?? 'all') === 'all' || !isValidCanonicalDiscrepancyStatus($statusFilterSpec)) {
     $statusFilterSpec = 'all';
 }
-$statusFilterSchema = $statusFilterSpec !== 'all' ? specToSchema($statusFilterSpec) : 'all';
 
 // ---------- Detail view: 6-section dossier ----------
 $report = null;
@@ -80,16 +51,20 @@ $fuelType = null;
 $assignedBplo = null;
 $notifications = [];
 $statusHistory = [];
+$formTargetStatus = null;
+$formBploNotes = null;
+$formClosureReason = null;
 
 $specBadgeClass = static function (string $spec): string {
-    return match ($spec) {
-        'Submitted'         => 'badge-submitted',
-        'Under Review'      => 'badge-under-review',
-        'Contacted Station' => 'badge-contacted-station',
-        'Resolved'          => 'badge-resolved',
-        'Referred to DOE'   => 'badge-referred-doe',
-        'Closed'            => 'badge-closed',
-        default             => 'badge-under-review',
+    $normalized = normalizeDiscrepancyStatus($spec);
+    return match ($normalized) {
+        DISCREPANCY_STATUS_SUBMITTED         => 'badge-submitted',
+        DISCREPANCY_STATUS_UNDER_REVIEW      => 'badge-under-review',
+        DISCREPANCY_STATUS_CONTACTED_STATION => 'badge-contacted-station',
+        DISCREPANCY_STATUS_RESOLVED          => 'badge-resolved',
+        DISCREPANCY_STATUS_REFERRED_TO_DOE   => 'badge-referred-doe',
+        DISCREPANCY_STATUS_DISMISSED         => 'badge-dismissed',
+        default                              => 'badge-under-review',
     };
 };
 
@@ -101,11 +76,14 @@ if ($viewId !== false && $viewId !== null && $viewId > 0) {
                 r.created_at, r.updated_at,
                 s.station_name, s.brand, s.permit_number, s.barangay, s.address,
                 ft.name AS fuel_name, ft.code AS fuel_code,
-                bu.full_name AS assigned_bplo_name
+                bu.full_name AS assigned_bplo_name,
+                m.full_name AS motorist_name, m.email AS motorist_email, m.phone AS motorist_phone,
+                m.vehicle_type AS motorist_vehicle
          FROM price_discrepancy_reports r
          LEFT JOIN gasoline_stations s ON s.id = r.station_id
          LEFT JOIN fuel_types ft ON ft.id = r.fuel_type_id
          LEFT JOIN bplo_users bu ON bu.id = r.assigned_bplo_user_id
+         LEFT JOIN motorist_users m ON m.id = r.motorist_id
          WHERE r.id = :id
          LIMIT 1'
     );
@@ -114,7 +92,7 @@ if ($viewId !== false && $viewId !== null && $viewId > 0) {
     $report = $fetchedReport !== false ? $fetchedReport : null;
 
     if ($report !== null) {
-        $report['status_spec'] = schemaToSpec((string) $report['status']);
+        $report['status_spec'] = normalizeDiscrepancyStatus((string) $report['status']);
         $station = [
             'id' => $report['station_id'],
             'station_name' => $report['station_name'],
@@ -131,6 +109,12 @@ if ($viewId !== false && $viewId !== null && $viewId > 0) {
         $assignedBplo = [
             'id' => $report['assigned_bplo_user_id'],
             'full_name' => $report['assigned_bplo_name'],
+        ];
+        $reporter = [
+            'name' => $report['motorist_name'] ?? null,
+            'email' => $report['motorist_email'] ?? null,
+            'phone' => $report['motorist_phone'] ?? null,
+            'vehicle_type' => $report['motorist_vehicle'] ?? null,
         ];
 
         $notifications = $pdo->prepare(
@@ -162,18 +146,21 @@ if (isPost() && isset($_POST['action_update_report'])) {
         $errors[] = 'Invalid security token. Please refresh the page and try again.';
     } else {
         $reportId = (int) ($_POST['report_id'] ?? 0);
-        $targetStatus = (string) ($_POST['target_status'] ?? '');
+        $targetStatus = trim((string) ($_POST['target_status'] ?? ''));
         $bploNotes = trim((string) ($_POST['bplo_notes'] ?? ''));
         $closureReason = trim((string) ($_POST['closure_reason'] ?? ''));
+        $formTargetStatus = $targetStatus;
+        $formBploNotes = $bploNotes;
+        $formClosureReason = $closureReason;
         // Always derive acting & assigned BPLO officer server-side from the authenticated session
         $actingBploId = (int) ($bploUser['id'] ?? 0);
 
         if ($actingBploId <= 0) {
             $errors[] = 'Authenticated BPLO session is required.';
-        } elseif ($reportId <= 0 || !array_key_exists($targetStatus, $specStatuses)) {
+        } elseif ($reportId <= 0 || !isValidCanonicalDiscrepancyStatus($targetStatus)) {
             $errors[] = 'Invalid report update request.';
-        } elseif ($targetStatus === 'Closed' && $closureReason === '') {
-            $errors[] = 'Closure reason is mandatory when closing a report.';
+        } elseif ($targetStatus === DISCREPANCY_STATUS_DISMISSED && $closureReason === '') {
+            $errors[] = 'Closure reason is required when setting Case Status to Dismissed.';
         } else {
             try {
                 $pdo->beginTransaction();
@@ -192,30 +179,32 @@ if (isPost() && isset($_POST['action_update_report'])) {
                 } else {
                     $refCode = (string) ($reportRow['reference_code'] ?? '');
                     $stationId = (int) ($reportRow['station_id'] ?? 0);
-                    $previousSpecStatus = schemaToSpec((string) ($reportRow['status'] ?? 'pending'));
-
-                    $schemaStatus = specToSchema($targetStatus);
+                    $previousSpecStatus = normalizeDiscrepancyStatus((string) ($reportRow['status'] ?? DISCREPANCY_STATUS_SUBMITTED));
 
                     $updateFields = [
                         'status = :status',
                         'assigned_bplo_user_id = :assigned_bplo_user_id',
                     ];
                     $updateParams = [
-                        ':status'                 => $schemaStatus,
-                        ':assigned_bplo_user_id'  => $actingBploId,
+                        ':status'                => $targetStatus,
+                        ':assigned_bplo_user_id' => $actingBploId,
                     ];
 
-                    $isTerminal = in_array($schemaStatus, ['resolved', 'dismissed'], true);
+                    $isTerminal = in_array($targetStatus, [DISCREPANCY_STATUS_RESOLVED, DISCREPANCY_STATUS_DISMISSED], true);
                     if ($isTerminal) {
                         $updateFields[] = 'resolved_at = NOW()';
+                    } else {
+                        $updateFields[] = 'resolved_at = NULL';
                     }
-                    if ($bploNotes !== '') {
-                        $updateFields[] = 'bplo_notes = :bplo_notes';
-                        $updateParams[':bplo_notes'] = $bploNotes;
-                    }
-                    if ($targetStatus === 'Closed') {
+
+                    $updateFields[] = 'bplo_notes = :bplo_notes';
+                    $updateParams[':bplo_notes'] = $bploNotes !== '' ? $bploNotes : null;
+
+                    if ($targetStatus === DISCREPANCY_STATUS_DISMISSED) {
                         $updateFields[] = 'closure_reason = :closure_reason';
                         $updateParams[':closure_reason'] = $closureReason;
+                    } else {
+                        $updateFields[] = 'closure_reason = NULL';
                     }
 
                     $updateParams[':id'] = $reportId;
@@ -238,7 +227,7 @@ if (isPost() && isset($_POST['action_update_report'])) {
                         ':report_id'          => $reportId,
                         ':previous_status'    => $previousSpecStatus,
                         ':new_status'         => $targetStatus,
-                        ':closure_reason'     => $closureReason !== '' ? $closureReason : null,
+                        ':closure_reason'     => $targetStatus === DISCREPANCY_STATUS_DISMISSED ? $closureReason : null,
                         ':changed_by_bplo_id' => $actingBploId,
                     ]);
 
@@ -284,7 +273,7 @@ if ($search !== '') {
 }
 if ($statusFilterSpec !== 'all') {
     $listConditions[] = 'r.status = :status';
-    $listParams[':status'] = $statusFilterSchema;
+    $listParams[':status'] = $statusFilterSpec;
 }
 if ($stationFilter !== '') {
     $listConditions[] = 'r.station_id = :station_id';
@@ -322,7 +311,7 @@ $stmt = $pdo->prepare(
 $stmt->execute($listParams);
 $reports = $stmt->fetchAll();
 foreach ($reports as &$r) {
-    $r['status_spec'] = schemaToSpec((string) $r['status']);
+    $r['status_spec'] = normalizeDiscrepancyStatus((string) $r['status']);
 }
 unset($r);
 
@@ -450,6 +439,32 @@ require __DIR__ . '/_layout_top.php';
           </div>
         </section>
 
+        <!-- Reporter Information (BPLO portal only) -->
+        <section class="bplo-card" aria-label="Reporter Information">
+          <div class="bplo-card-header">
+            <h2 class="bplo-card-title">Reporter Information</h2>
+            <span class="text-muted" style="font-size:0.78rem;">Visible to BPLO only — not shown in station-facing alerts.</span>
+          </div>
+          <div class="bplo-case-meta-grid">
+            <div class="bplo-case-meta-item">
+              <span class="bplo-case-meta-label">Reporter Name</span>
+              <span class="bplo-case-meta-value"><?= e($reporter['name'] ?? 'Not provided') ?></span>
+            </div>
+            <div class="bplo-case-meta-item">
+              <span class="bplo-case-meta-label">Email</span>
+              <span class="bplo-case-meta-value"><?= e($reporter['email'] ?? 'Not provided') ?></span>
+            </div>
+            <div class="bplo-case-meta-item">
+              <span class="bplo-case-meta-label">Contact Number</span>
+              <span class="bplo-case-meta-value"><?= e($reporter['phone'] ?? 'Not provided') ?></span>
+            </div>
+            <div class="bplo-case-meta-item">
+              <span class="bplo-case-meta-label">Vehicle Type</span>
+              <span class="bplo-case-meta-value"><?= e($reporter['vehicle_type'] ?? 'Not provided') ?></span>
+            </div>
+          </div>
+        </section>
+
         <!-- Card 2: 3. Submitted Evidence & 4. Initial Review Findings -->
         <section class="bplo-card" aria-label="Submitted Evidence and Initial Review Findings">
           <div class="bplo-card-header">
@@ -460,8 +475,27 @@ require __DIR__ . '/_layout_top.php';
             <div>
               <h3 class="bplo-case-subhead">Submitted Evidence</h3>
               <div class="bplo-case-evidence-box">
-                <?php if ($report['evidence_path'] !== null && $report['evidence_path'] !== '' && preg_match('/\.(jpg|jpeg|png|webp)$/i', $report['evidence_path'])): ?>
-                  <img src="<?= e($report['evidence_path']) ?>" alt="Submitted evidence">
+                <?php
+                  $evidencePath = (string) ($report['evidence_path'] ?? '');
+                  $evidenceDataUri = null;
+                  $evidenceExists = false;
+                  if ($evidencePath !== '' && preg_match('/\.(jpg|jpeg|png|webp)$/i', $evidencePath)) {
+                      $cleanRelative = ltrim(str_replace(['\\', '..'], ['/', ''], $evidencePath), '/');
+                      $fullPath = STORAGE_PATH . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanRelative);
+                      if (is_file($fullPath)) {
+                          $finfo = new finfo(FILEINFO_MIME_TYPE);
+                          $mime = $finfo->file($fullPath);
+                          $mime = in_array($mime, ['image/jpeg','image/png','image/webp'], true) ? $mime : 'image/jpeg';
+                          $evidenceDataUri = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath));
+                          $evidenceExists = true;
+                      }
+                  }
+                ?>
+                <?php if ($evidenceExists && $evidenceDataUri !== null): ?>
+                  <a href="<?= e($evidenceDataUri) ?>" target="_blank" rel="noopener noreferrer" class="bplo-evidence-link" title="Open evidence in full size">
+                    <img src="<?= e($evidenceDataUri) ?>" alt="Submitted evidence" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+                    <span style="display:none; font-size:0.84rem; color:var(--bplo-muted);">Evidence image failed to load.</span>
+                  </a>
                 <?php else: ?>
                   <span class="text-muted" style="font-size:0.84rem;">No evidence image submitted.</span>
                 <?php endif; ?>
@@ -511,7 +545,7 @@ require __DIR__ . '/_layout_top.php';
 
           <div class="bplo-lifecycle-pills" aria-label="Status Progression">
             <?php
-              $lifecycleSteps = ['Submitted', 'Under Review', 'Contacted Station', 'Resolved', 'Referred to DOE', 'Closed'];
+              $lifecycleSteps = $canonicalStatuses;
               foreach ($lifecycleSteps as $idx => $stepLabel):
                   $isCurrentStep = ($report['status_spec'] === $stepLabel);
             ?>
@@ -571,12 +605,16 @@ require __DIR__ . '/_layout_top.php';
                   </thead>
                   <tbody>
                     <?php foreach ($statusHistory as $hist): ?>
+                      <?php
+                        $prevHistStatus = normalizeDiscrepancyStatus((string) ($hist['previous_status'] ?? ''));
+                        $newHistStatus = normalizeDiscrepancyStatus((string) ($hist['new_status'] ?? ''));
+                      ?>
                       <tr>
                         <td><?= e(date('M j, Y g:i A', strtotime((string) $hist['changed_at']))) ?></td>
                         <td>
-                          <span class="bplo-badge <?= e($specBadgeClass((string) $hist['previous_status'])) ?>"><?= e((string) $hist['previous_status']) ?></span>
+                          <span class="bplo-badge <?= e($specBadgeClass($prevHistStatus)) ?>"><?= e($prevHistStatus) ?></span>
                           <span aria-hidden="true">&rarr;</span>
-                          <span class="bplo-badge <?= e($specBadgeClass((string) $hist['new_status'])) ?>"><?= e((string) $hist['new_status']) ?></span>
+                          <span class="bplo-badge <?= e($specBadgeClass($newHistStatus)) ?>"><?= e($newHistStatus) ?></span>
                         </td>
                         <td><?= e($hist['changed_by_name'] ?? ('BPLO #' . (int) $hist['changed_by_bplo_id'])) ?></td>
                         <td><?= !empty($hist['closure_reason']) ? e((string) $hist['closure_reason']) : '<span class="text-muted">&mdash;</span>' ?></td>
@@ -606,7 +644,13 @@ require __DIR__ . '/_layout_top.php';
             <span class="bplo-badge badge-active">Session Verified</span>
           </div>
 
-          <form method="post" action="" novalidate>
+          <?php
+            $effectiveTargetStatus = $formTargetStatus ?? (string) $report['status_spec'];
+            $effectiveBploNotes = $formBploNotes ?? (string) ($report['bplo_notes'] ?? '');
+            $effectiveClosureReason = $formClosureReason ?? (string) ($report['closure_reason'] ?? '');
+            $isDismissedSelected = ($effectiveTargetStatus === DISCREPANCY_STATUS_DISMISSED);
+          ?>
+          <form method="post" action="" id="caseUpdateForm" novalidate>
             <?= csrfField() ?>
             <input type="hidden" name="action_update_report" value="1">
             <input type="hidden" name="report_id" value="<?= (int) $report['id'] ?>">
@@ -614,22 +658,25 @@ require __DIR__ . '/_layout_top.php';
             <div class="form-group">
               <label class="form-label" for="target_status">Case Status</label>
               <select class="form-control" id="target_status" name="target_status" required>
-                <?php foreach (array_keys($specStatuses) as $specStatus): ?>
-                  <option value="<?= e($specStatus) ?>" <?= $report['status_spec'] === $specStatus ? 'selected' : '' ?>><?= e($specStatus) ?></option>
+                <?php foreach ($canonicalStatuses as $specStatus): ?>
+                  <option value="<?= e($specStatus) ?>" <?= $effectiveTargetStatus === $specStatus ? 'selected' : '' ?>><?= e($specStatus) ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="bplo_notes">BPLO Notes</label>
-              <textarea class="form-control" id="bplo_notes" name="bplo_notes" rows="3" placeholder="Findings, actions taken, or DOE referral notes..."><?= e($report['bplo_notes'] ?? '') ?></textarea>
+              <textarea class="form-control" id="bplo_notes" name="bplo_notes" rows="3" placeholder="Findings, actions taken, or DOE referral notes..."><?= e($effectiveBploNotes) ?></textarea>
             </div>
 
-            <div class="form-group" id="closureReasonGroup" style="<?= ($report['status_spec'] === 'Closed' || !empty($report['closure_reason'])) ? '' : 'display:none;' ?>">
-              <label class="form-label" for="closure_reason">Closure Reason</label>
-              <textarea class="form-control" id="closure_reason" name="closure_reason" rows="2" placeholder="Required when closing a case..."><?= e($report['closure_reason'] ?? '') ?></textarea>
+            <div class="form-group" id="closureReasonGroup" style="<?= $isDismissedSelected ? '' : 'display:none;' ?>">
+              <label class="form-label" for="closure_reason">Closure Reason <span style="color:#b91c1c;" aria-hidden="true">*</span></label>
+              <textarea class="form-control" id="closure_reason" name="closure_reason" rows="3" placeholder="Explain clearly why this discrepancy report is being dismissed..." <?= $isDismissedSelected ? 'required' : '' ?>><?= e($effectiveClosureReason) ?></textarea>
               <span class="text-muted" style="font-size:0.76rem; display:block; margin-top:4px;">
-                Required when status is Closed.
+                Required when Case Status is Dismissed. Visible to both the motorist reporter and the reported station.
+              </span>
+              <span class="bplo-field-error" id="closureReasonError" style="display:none;" role="alert">
+                Please provide a closure reason before dismissing this report.
               </span>
             </div>
 
@@ -642,7 +689,7 @@ require __DIR__ . '/_layout_top.php';
         <!-- Card 5: 6. DOE Referral Information -->
         <section class="bplo-card">
           <div class="bplo-card-header">
-            <h2 class="bplo-card-title">DOE Referral Information</h2>
+            <h2 class="bplo-card-title">DOE Referral &amp; Closure Information</h2>
           </div>
 
           <div class="bplo-findings-list">
@@ -657,10 +704,10 @@ require __DIR__ . '/_layout_top.php';
             </div>
 
             <div class="bplo-finding-row">
-              <span class="bplo-finding-label">Closure Rationale</span>
+              <span class="bplo-finding-label">Closure / Dismissal Reason</span>
               <span>
                 <?= !empty($report['closure_reason'])
-                  ? e($report['closure_reason'])
+                  ? nl2br(e($report['closure_reason']))
                   : '<span class="text-muted">None recorded</span>' ?>
               </span>
             </div>
@@ -671,22 +718,63 @@ require __DIR__ . '/_layout_top.php';
 
     <script>
       (function () {
+        var form = document.getElementById('caseUpdateForm');
         var statusSelect = document.getElementById('target_status');
         var closureGroup = document.getElementById('closureReasonGroup');
         var closureInput = document.getElementById('closure_reason');
+        var closureError = document.getElementById('closureReasonError');
         if (!statusSelect || !closureGroup) { return; }
 
-        function syncClosureField() {
-          var isClosed = statusSelect.value === 'Closed';
-          var hasValue = closureInput && closureInput.value.trim() !== '';
-          closureGroup.style.display = (isClosed || hasValue) ? '' : 'none';
+        function hideClosureError() {
+          if (closureError) {
+            closureError.style.display = 'none';
+          }
           if (closureInput) {
-            closureInput.required = isClosed;
+            closureInput.removeAttribute('aria-invalid');
           }
         }
 
-        statusSelect.addEventListener('change', syncClosureField);
-        syncClosureField();
+        function syncClosureField(clearWhenHidden) {
+          var isDismissed = statusSelect.value === 'Dismissed';
+          closureGroup.style.display = isDismissed ? '' : 'none';
+          if (closureInput) {
+            closureInput.required = isDismissed;
+            if (!isDismissed && clearWhenHidden) {
+              closureInput.value = '';
+            }
+          }
+          if (!isDismissed) {
+            hideClosureError();
+          }
+        }
+
+        statusSelect.addEventListener('change', function () {
+          syncClosureField(true);
+        });
+
+        if (closureInput) {
+          closureInput.addEventListener('input', function () {
+            if (closureInput.value.trim() !== '') {
+              hideClosureError();
+            }
+          });
+        }
+
+        if (form) {
+          form.addEventListener('submit', function (event) {
+            if (statusSelect.value === 'Dismissed' && closureInput && closureInput.value.trim() === '') {
+              event.preventDefault();
+              closureGroup.style.display = '';
+              if (closureError) {
+                closureError.style.display = 'block';
+              }
+              closureInput.setAttribute('aria-invalid', 'true');
+              closureInput.focus();
+            }
+          });
+        }
+
+        syncClosureField(false);
       })();
     </script>
 
@@ -705,7 +793,7 @@ require __DIR__ . '/_layout_top.php';
           <label class="form-label" style="margin:0; font-size:0.85rem;">Status</label>
           <select name="status" class="form-control" style="width:160px; display:inline-block;">
             <option value="all" <?= $statusFilterSpec === 'all' ? 'selected' : '' ?>>All Statuses</option>
-            <?php foreach (array_keys($specStatuses) as $specStatus): ?>
+            <?php foreach ($canonicalStatuses as $specStatus): ?>
               <option value="<?= e($specStatus) ?>" <?= $statusFilterSpec === $specStatus ? 'selected' : '' ?>><?= e($specStatus) ?></option>
             <?php endforeach; ?>
           </select>

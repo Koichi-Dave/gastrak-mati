@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 
 use GasTrak\Patterns\Creational\ReportExporterFactory;
 
@@ -21,6 +22,7 @@ if ($formatInput !== '') {
         $errors[] = 'Choose CSV or print-ready HTML as the export format.';
     } else {
         $pdo = getDB();
+        ensureDiscrepancySchema($pdo);
         $reportStmt = $pdo->query(
             'SELECT
                 r.reference_code,
@@ -49,7 +51,7 @@ if ($formatInput !== '') {
                 number_format($reportedPrice, 2, '.', ''),
                 number_format($postedPrice, 2, '.', ''),
                 number_format($reportedPrice - $postedPrice, 2, '.', ''),
-                (string) $report['status'],
+                normalizeDiscrepancyStatus((string) $report['status']),
                 (string) $report['created_at'],
             ];
         }

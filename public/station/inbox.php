@@ -7,11 +7,13 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 require_once __DIR__ . '/_layout.php';
 
 $station = requireStation();
 $stationId = (int) $station['station_id'];
 $pdo = getDB();
+ensureDiscrepancySchema($pdo);
 $errors = [];
 
 if (isPost()) {
@@ -98,6 +100,7 @@ $notificationStmt = $pdo->prepare(
         r.reported_price,
         r.posted_price,
         r.status AS report_status,
+        r.closure_reason,
         r.created_at AS report_created_at,
         ft.name AS fuel_name,
         ft.code AS fuel_code
@@ -151,6 +154,27 @@ $announcementStmt->execute([
 ]);
 $archivedAnnouncements = $announcementStmt->fetchAll();
 
+$stationReportsStmt = $pdo->prepare(
+    'SELECT
+        r.id,
+        r.reference_code,
+        r.reported_price,
+        r.posted_price,
+        r.status,
+        r.closure_reason,
+        r.resolved_at,
+        r.created_at,
+        ft.name AS fuel_name,
+        ft.code AS fuel_code
+     FROM price_discrepancy_reports r
+     INNER JOIN fuel_types ft ON ft.id = r.fuel_type_id
+     WHERE r.station_id = :station_id
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT 50'
+);
+$stationReportsStmt->execute([':station_id' => $stationId]);
+$stationDiscrepancyReports = $stationReportsStmt->fetchAll();
+
 $flash = getFlash();
 $notificationMeta = [
     'announcement' => ['label' => 'BPLO Announcement', 'class' => 'badge-info'],
@@ -159,13 +183,13 @@ $notificationMeta = [
     'clarification_prompt' => ['label' => 'BPLO Clarification Request', 'class' => 'badge-danger'],
     'discrepancy_alert' => ['label' => 'Consumer Discrepancy Alert', 'class' => 'badge-danger'],
 ];
-$reportStatusLabels = [
-    'pending' => 'Pending',
-    'under_review' => 'Under Review',
-    'clarification_requested' => 'Clarification Requested',
-    'verified' => 'Verified',
-    'resolved' => 'Resolved',
-    'dismissed' => 'Dismissed',
+$reportStatusMeta = [
+    DISCREPANCY_STATUS_SUBMITTED         => ['label' => DISCREPANCY_STATUS_SUBMITTED,         'class' => 'badge-warning'],
+    DISCREPANCY_STATUS_UNDER_REVIEW      => ['label' => DISCREPANCY_STATUS_UNDER_REVIEW,      'class' => 'badge-info'],
+    DISCREPANCY_STATUS_CONTACTED_STATION => ['label' => DISCREPANCY_STATUS_CONTACTED_STATION, 'class' => 'badge-warning'],
+    DISCREPANCY_STATUS_RESOLVED          => ['label' => DISCREPANCY_STATUS_RESOLVED,          'class' => 'badge-success'],
+    DISCREPANCY_STATUS_REFERRED_TO_DOE   => ['label' => DISCREPANCY_STATUS_REFERRED_TO_DOE,   'class' => 'badge-info'],
+    DISCREPANCY_STATUS_DISMISSED         => ['label' => DISCREPANCY_STATUS_DISMISSED,         'class' => 'badge-neutral'],
 ];
 $filterLabels = [
     'all' => 'All',
@@ -237,14 +261,19 @@ renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STA
           $type = (string) $notification['notification_type'];
           $meta = $notificationMeta[$type] ?? ['label' => 'Notice', 'class' => 'badge-neutral'];
           $isUnread = (int) $notification['is_read'] === 0;
-          $reportStatus = (string) ($notification['report_status'] ?? '');
+          $rawReportStatus = (string) ($notification['report_status'] ?? '');
+          $reportStatus = $rawReportStatus !== '' ? normalizeDiscrepancyStatus($rawReportStatus) : '';
+          $reportBadgeMeta = $reportStatus !== ''
+              ? ($reportStatusMeta[$reportStatus] ?? ['label' => $reportStatus, 'class' => 'badge-neutral'])
+              : null;
+          $closureReason = trim((string) ($notification['closure_reason'] ?? ''));
         ?>
         <article class="notif-item<?= $isUnread ? ' is-unread' : '' ?>">
           <div class="notif-item-header">
             <span class="badge <?= e($meta['class']) ?>"><?= e($meta['label']) ?></span>
             <div class="inbox-item-status">
-              <?php if (in_array($type, ['discrepancy_alert', 'clarification_prompt'], true) && $reportStatus !== ''): ?>
-                <span class="badge badge-neutral"><?= e($reportStatusLabels[$reportStatus] ?? ucfirst(str_replace('_', ' ', $reportStatus))) ?></span>
+              <?php if (in_array($type, ['discrepancy_alert', 'clarification_prompt'], true) && $reportBadgeMeta !== null): ?>
+                <span class="badge <?= e($reportBadgeMeta['class']) ?>"><?= e($reportBadgeMeta['label']) ?></span>
               <?php endif; ?>
               <?php if ($isUnread): ?>
                 <span class="badge badge-neutral">Unread</span>
@@ -274,9 +303,15 @@ renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STA
                 <div><dt>Report Submitted</dt><dd><?= e(date('M j, Y · g:i A', strtotime((string) $notification['report_created_at']))) ?></dd></div>
               <?php endif; ?>
               <?php if ($reportStatus !== ''): ?>
-                <div><dt>Report Status</dt><dd><?= e($reportStatusLabels[$reportStatus] ?? ucfirst(str_replace('_', ' ', $reportStatus))) ?></dd></div>
+                <div><dt>Report Status</dt><dd><?= e($reportStatus) ?></dd></div>
               <?php endif; ?>
             </dl>
+            <?php if ($reportStatus === DISCREPANCY_STATUS_DISMISSED && $closureReason !== ''): ?>
+              <div class="inbox-closure-reason" role="note">
+                <strong>BPLO Dismissal / Closure Reason</strong>
+                <div><?= nl2br(e($closureReason)) ?></div>
+              </div>
+            <?php endif; ?>
             <p class="inbox-privacy-note">Consumer identity and contact information are not shown in this station notification.</p>
           <?php endif; ?>
 
@@ -308,6 +343,54 @@ renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STA
         </div>
       </nav>
     <?php endif; ?>
+  <?php endif; ?>
+</section>
+
+<section class="dash-card station-reports-card" aria-labelledby="station-reports-heading">
+  <div class="dash-card-header">
+    <div>
+      <h2 class="dash-card-title" id="station-reports-heading">Discrepancy Reports Against Your Station</h2>
+      <span class="text-muted" style="font-size: 0.82rem;">Read-only case statuses and BPLO dismissal closure notes (reporter identity remains confidential).</span>
+    </div>
+  </div>
+  <?php if ($stationDiscrepancyReports === []): ?>
+    <div class="empty-state">No consumer discrepancy reports have been recorded for your station.</div>
+  <?php else: ?>
+    <div class="station-reports-list">
+      <?php foreach ($stationDiscrepancyReports as $sr): ?>
+        <?php
+          $srStatus = normalizeDiscrepancyStatus((string) $sr['status']);
+          $srMeta = $reportStatusMeta[$srStatus] ?? ['label' => $srStatus, 'class' => 'badge-neutral'];
+          $srClosure = trim((string) ($sr['closure_reason'] ?? ''));
+        ?>
+        <article class="station-report-row">
+          <div class="station-report-row-head">
+            <div class="station-report-row-meta">
+              <strong><?= e($sr['reference_code']) ?></strong>
+              <span class="badge <?= e($srMeta['class']) ?>"><?= e($srMeta['label']) ?></span>
+              <span class="text-muted" style="font-size: 0.82rem;"><?= e($sr['fuel_name']) ?> (<?= e($sr['fuel_code']) ?>)</span>
+            </div>
+            <span class="text-muted" style="font-size: 0.78rem;">
+              Submitted <?= e(date('M j, Y · g:i A', strtotime((string) $sr['created_at']))) ?>
+            </span>
+          </div>
+          <dl class="inbox-report-details">
+            <div><dt>Reported Pump Price</dt><dd><?= e(formatPeso($sr['reported_price'])) ?>/L</dd></div>
+            <div><dt>Posted Online Price</dt><dd><?= e(formatPeso($sr['posted_price'])) ?>/L</dd></div>
+            <div><dt>Case Status</dt><dd><?= e($srStatus) ?></dd></div>
+            <?php if (!empty($sr['resolved_at'])): ?>
+              <div><dt>Closed / Resolved</dt><dd><?= e(date('M j, Y · g:i A', strtotime((string) $sr['resolved_at']))) ?></dd></div>
+            <?php endif; ?>
+          </dl>
+          <?php if ($srStatus === DISCREPANCY_STATUS_DISMISSED && $srClosure !== ''): ?>
+            <div class="inbox-closure-reason" role="note">
+              <strong>BPLO Dismissal / Closure Reason</strong>
+              <div><?= nl2br(e($srClosure)) ?></div>
+            </div>
+          <?php endif; ?>
+        </article>
+      <?php endforeach; ?>
+    </div>
   <?php endif; ?>
 </section>
 
