@@ -72,10 +72,9 @@ body {
 }
 
 .brand-seal {
-  width: 144px;
-  height: 144px;
+  width: 220px;
+  height: 220px;
   object-fit: contain;
-  border-radius: 50%;
   margin-bottom: 1.35rem;
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.36));
   user-select: none;
@@ -365,9 +364,9 @@ body {
   }
 
   .brand-seal {
-    width: 108px;
-    height: 108px;
-    margin-bottom: 1rem;
+    width: 150px;
+    height: 150px;
+    margin-bottom: 0;
   }
 
   .brand-subtitle {

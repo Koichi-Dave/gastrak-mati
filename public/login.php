@@ -336,8 +336,8 @@ $rememberedEmailAttr = (string) ($remembered['email'] ?? '');
     <section class="login-brand-panel" aria-label="GasTrak Mati Overview">
       <img
         class="brand-seal"
-        src="<?= e(ASSETS_URL) ?>/img/mati-logo.png"
-        alt="Official Seal of the City of Mati"
+        src="<?= e(ASSETS_URL) ?>/img/gastrak-fuel-logo-transparent.png"
+        alt="GasTrak Mati fuel logo"
       >
       <h1 class="brand-title">
         <span class="brand-title-white">GASTRAK</span> <span class="brand-title-gold">MATI</span>

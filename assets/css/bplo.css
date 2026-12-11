@@ -115,7 +115,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   padding: 18px 18px 14px;
   background-color: transparent;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -127,15 +127,23 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
 }
 
 .bplo-brand-mark {
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
   border-radius: 9px;
-  background-color: var(--bplo-gold);
-  color: var(--bplo-sidebar-bg);
+  overflow: hidden;
+  background-color: #ffffff;
   display: grid;
   place-items: center;
   font-size: 1.05rem;
+}
+
+.bplo-brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
   flex-shrink: 0;
+  transform: scale(1.28);
 }
 
 .bplo-brand-text {
@@ -146,7 +154,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
 
 .bplo-brand-title {
   color: #ffffff;
-  font-size: 1rem;
+  font-size: 1.08rem;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -157,7 +165,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
 
 .bplo-brand-sub {
   color: #8ea4c4;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 400;
   white-space: nowrap;
   overflow: hidden;
@@ -1066,7 +1074,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar {
 .bplo-gate-brandwrap {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .bplo-gate-brand {

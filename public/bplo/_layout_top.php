@@ -127,7 +127,9 @@ if ($flash !== null) {
   <div class="bplo-shell">
     <aside class="bplo-sidebar" id="bploSidebar" aria-label="BPLO Portal Navigation">
       <a class="bplo-sidebar-brand" href="<?= e(BASE_URL) ?>/bplo/index.php">
-        <span class="bplo-brand-mark" aria-hidden="true"><i class="bi bi-fuel-pump-fill"></i></span>
+        <span class="bplo-brand-mark" aria-hidden="true">
+          <img src="<?= e(ASSETS_URL) ?>/img/gastrak-fuel-logo.jpeg" alt="">
+        </span>
         <span class="bplo-brand-text">
           <span class="bplo-brand-title"><?= e(APP_NAME) ?></span>
           <span class="bplo-brand-sub">BPLO Regulatory Portal</span>

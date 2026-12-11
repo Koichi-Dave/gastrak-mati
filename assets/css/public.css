@@ -34,7 +34,7 @@
 }
 
 html {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 html,
@@ -51,8 +51,8 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.5;
   color: var(--text-main);
   background-color: var(--bg-page);
   background-image:
@@ -63,9 +63,9 @@ body {
 main.container {
   flex: 1;
   width: 100%;
-  max-width: 1180px;
+  max-width: 1440px;
   margin: 26px auto;
-  padding: 0 20px;
+  padding: 0 24px;
 }
 
 a {
@@ -114,7 +114,7 @@ code {
 
 .card-title {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--navy-800);
   letter-spacing: -0.02em;
@@ -253,7 +253,7 @@ code {
   gap: 6px;
   padding: 9px 16px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   transition: all 0.16s ease;
   text-decoration: none;
@@ -294,7 +294,7 @@ code {
 
 .btn-sm {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .btn-block {
@@ -352,13 +352,13 @@ code {
   background-color: #ffffff;
   border-bottom: 1px solid var(--border-color);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-  padding: 0 20px;
+  padding: 0 24px;
 }
 
 .topbar-inner {
-  max-width: 1180px;
+  max-width: 1440px;
   margin: 0 auto;
-  height: 60px;
+  height: 72px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -375,7 +375,7 @@ code {
 .topbar-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -393,12 +393,21 @@ code {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 46px;
+  height: 46px;
   border-radius: 8px;
-  background: linear-gradient(135deg, #10b981, #059669);
+  overflow: hidden;
+  background: #ffffff;
   color: #ffffff;
   font-size: 14px;
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.28);
 }
 
 .topbar-subtitle {
@@ -425,11 +434,15 @@ code {
 }
 
 .desktop-pill-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
   color: var(--text-muted);
   text-decoration: none;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
-  padding: 6px 14px;
+  padding: 0 16px;
   border-radius: 999px;
   white-space: nowrap;
   transition: all 0.15s ease;
@@ -624,7 +637,7 @@ code {
 
 .hero-eyebrow {
   display: inline-block;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -638,7 +651,7 @@ code {
 
 .public-hero h1 {
   margin: 0 0 8px;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.3;
@@ -649,7 +662,7 @@ code {
   margin: 0;
   color: #cbd5e1;
   max-width: 640px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 400;
 }
 
@@ -699,7 +712,7 @@ code {
 
 .section-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--navy-800);
@@ -733,7 +746,7 @@ code {
   border: 1px solid var(--border-color);
   border-top: 3px solid var(--accent-emerald);
   border-radius: var(--radius);
-  padding: 15px 16px;
+  padding: 16px 16px;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
@@ -771,7 +784,7 @@ code {
   color: #1e3a8a;
   border: 1px solid #c7d2fe;
   font-weight: 600;
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 2px 8px;
   border-radius: 5px;
   letter-spacing: 0.02em;
@@ -784,7 +797,7 @@ code {
 }
 
 .benchmark-price {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--navy-800);
@@ -793,13 +806,13 @@ code {
 }
 
 .per-liter {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
 .benchmark-station {
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 1.35;
 }
 
@@ -814,7 +827,7 @@ code {
 }
 
 .benchmark-filter-link {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 
@@ -928,6 +941,10 @@ code {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 58px;
+  position: relative;
+  z-index: 1202;
+  flex: 0 0 auto;
 }
 
 .map-fs-title {
@@ -944,17 +961,23 @@ code {
 .map-fs-controls {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .map-wrapper.is-fullscreen {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
   z-index: 9999;
   border-radius: 0;
   border: none;
   display: flex;
   flex-direction: column;
+  background: #e2e8f0;
 }
+
 
 .map-wrapper.is-fullscreen .map-fullscreen-bar {
   display: flex;
@@ -963,10 +986,19 @@ code {
 .map-wrapper.is-fullscreen .mati-map {
   flex: 1;
   height: auto;
+  min-height: 0;
 }
 
 body.map-fullscreen-open {
   overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+body.map-fullscreen-open .topbar,
+body.map-fullscreen-open .public-hero,
+body.map-fullscreen-open .public-footer {
+  display: none;
 }
 
 .station-map-pin-wrap {
@@ -1190,7 +1222,7 @@ body.map-fullscreen-open {
 
 .station-card-name {
   margin: 0 0 3px;
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -2031,6 +2063,12 @@ body.map-fullscreen-open {
 }
 
 @media (max-width: 640px) {
+  main.container,
+  .public-footer-inner {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
   .report-progress-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 12px;
@@ -2094,8 +2132,8 @@ body.map-fullscreen-open {
 
 .public-footer-inner {
   margin: 0 auto;
-  max-width: 1180px;
-  padding: 0 20px;
+  max-width: 1440px;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2204,6 +2242,24 @@ body.map-fullscreen-open {
     padding: 0 14px;
   }
 
+  .map-wrapper.is-fullscreen .map-fullscreen-bar {
+    min-height: 64px;
+    padding: 8px 10px;
+  }
+
+  .map-wrapper.is-fullscreen .map-fs-title span {
+    display: none;
+  }
+
+  .map-wrapper.is-fullscreen .map-fs-title strong {
+    max-width: 150px;
+  }
+
+  .map-wrapper.is-fullscreen .map-fs-controls .btn {
+    padding: 7px 9px;
+    white-space: nowrap;
+  }
+
   .topbar-subtitle {
     display: none;
   }
@@ -2214,7 +2270,7 @@ body.map-fullscreen-open {
   }
 
   .public-hero h1 {
-    font-size: 18px;
+    font-size: 21px;
   }
 
   .filter-form,
@@ -2340,10 +2396,19 @@ body.map-fullscreen-open {
   width: 36px;
   height: 36px;
   margin: 0 2px;
-  border-radius: 50%;
-  background-color: #0d3b66;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #ffffff;
   color: #ffffff;
-  border: 3px solid #10b981;
+  border: 0;
+}
+
+.portal-o-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.28);
 }
 
 .portal-welcome {
@@ -2498,4 +2563,70 @@ body.map-fullscreen-open {
   .portal-auth-card {
     padding: 28px 20px 22px;
   }
+}
+
+/* Keep the Motorist/Public portal text scale aligned with the Station Manager portal. */
+.card-title,
+.section-title {
+  font-size: 16px;
+}
+
+.topbar-brand,
+.station-card-name,
+.map-floating-header h3,
+.report-station-title,
+.form-label,
+.portal-label {
+  font-size: 18px;
+}
+
+.topbar-brand {
+  font-size: 22px;
+}
+
+.text-muted,
+.per-liter,
+.info-value,
+.mfc-station-name,
+.btn,
+.btn-sm,
+.btn-portal-primary,
+.btn-portal-outline,
+.auth-tab-btn,
+.portal-sub-link {
+  font-size: 13.5px;
+}
+
+.btn-sm {
+  font-size: 13px;
+}
+
+.desktop-pill-nav a {
+  font-size: 16px;
+}
+
+.btn-signin-pill {
+  font-size: 16px;
+  padding: 8px 17px;
+}
+
+.portal-auth-card .portal-wordmark {
+  font-size: 36px;
+}
+
+.portal-auth-card .portal-welcome {
+  font-size: 16px;
+}
+
+.portal-auth-card .portal-label {
+  font-size: 14px;
+}
+
+.portal-auth-card .portal-input {
+  font-size: 13px;
+}
+
+.portal-auth-card .btn-portal-primary,
+.portal-auth-card .btn-portal-outline {
+  font-size: 13px;
 }

@@ -377,12 +377,7 @@ renderMotoristHeader('Motorist Portal', 'auth');
             <span class="portal-kicker">M O T O R I S T</span>
             <div class="portal-wordmark">
               <span>P</span><span class="portal-o-badge" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 22V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/>
-                  <path d="M3 12h12"/>
-                  <path d="M15 8h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>
-                  <path d="M2 22h14"/>
-                </svg>
+                <img src="<?= e(ASSETS_URL) ?>/img/gastrak-fuel-logo.jpeg" alt="">
               </span><span>rtal</span>
             </div>
           </div>

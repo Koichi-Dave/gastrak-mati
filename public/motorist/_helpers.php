@@ -303,8 +303,8 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css?v=8">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css?v=9">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css?v=11">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css?v=38">
   <?php if ($withLeaflet): ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -316,12 +316,7 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
       <div class="topbar-left">
         <a class="topbar-brand" href="<?= e(BASE_URL) ?>/index.php">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 22V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/>
-              <path d="M3 12h12"/>
-              <path d="M15 8h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>
-              <path d="M2 22h14"/>
-            </svg>
+            <img src="<?= e(ASSETS_URL) ?>/img/gastrak-fuel-logo.jpeg" alt="">
           </span>
           <span><?= e(APP_NAME) ?></span>
         </a>

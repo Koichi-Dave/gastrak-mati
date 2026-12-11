@@ -214,7 +214,9 @@ HTML;
 <body class="bplo-body bplo-gate-page">
   <header class="bplo-gate-topbar">
     <span class="bplo-gate-brandwrap">
-      <span class="bplo-brand-mark" aria-hidden="true"><i class="bi bi-fuel-pump-fill"></i></span>
+      <span class="bplo-brand-mark" aria-hidden="true">
+        <img src="<?= e(ASSETS_URL) ?>/img/gastrak-fuel-logo.jpeg" alt="">
+      </span>
       <span class="bplo-gate-brand"><?= e(APP_NAME) ?> — BPLO Security Gate</span>
     </span>
     <a class="bplo-gate-signout" href="<?= e(BASE_URL) ?>/bplo/logout.php">Logout</a>

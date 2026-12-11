@@ -201,6 +201,10 @@ $formatDelta = static function (mixed $val): array {
 require __DIR__ . '/_layout_top.php';
 ?>
 
+  <div style="margin-bottom:14px;">
+    <a class="btn btn-secondary" href="<?= e(BASE_URL) ?>/bplo/stations.php">&larr; Back to Station Records</a>
+  </div>
+
   <?php if ($errors !== []): ?>
     <div class="alert alert-danger" role="alert">
       <ul style="margin:0; padding-left:18px;">

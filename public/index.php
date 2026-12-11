@@ -959,8 +959,16 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       if (!mapWrapper) return;
       mapWrapper.classList.toggle('is-fullscreen', enable);
       document.body.classList.toggle('map-fullscreen-open', enable);
+      if (enable && floatingCard) {
+        floatingCard.classList.add('is-hidden');
+      }
       if (map) {
-        setTimeout(() => map.invalidateSize(true), 150);
+        setTimeout(() => map.invalidateSize(true), 250);
+      }
+      if (!enable && fsBtn) {
+        fsBtn.focus();
+      } else if (enable && exitFsBtn) {
+        exitFsBtn.focus();
       }
     }
 

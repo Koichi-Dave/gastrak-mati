@@ -26,7 +26,7 @@
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   padding: 18px 18px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   text-decoration: none;
@@ -38,11 +38,11 @@
 }
 
 .sidebar-brand-icon {
-  width: 34px;
-  height: 34px;
+  width: 48px;
+  height: 48px;
   border-radius: 8px;
-  background-color: #f4c430;
-  color: #102440;
+  overflow: hidden;
+  background-color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -50,9 +50,17 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
+.sidebar-brand-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.28);
+}
+
 .sidebar-brand-title {
   display: block;
-  font-size: 0.98rem;
+  font-size: 1.08rem;
   font-weight: 700;
   line-height: 1.2;
   color: #ffffff;
@@ -60,7 +68,7 @@
 
 .sidebar-brand-sub {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: #9cb1cc;
   margin-top: 2px;
 }
