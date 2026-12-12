@@ -363,8 +363,8 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       <div class="hero-content">
         <div>
           <span class="hero-eyebrow">City Government of Mati — BPLO</span>
-          <h1>Mati City Fuel Prices</h1>
-          <p>Find and compare fuel prices across Mati City.</p>
+          <h1>Looking for the best fuel prices in Mati?</h1>
+          <p>Compare fuel prices, find nearby gasoline stations, and make smarter refueling decisions.</p>
         </div>
       </div>
     </section>
@@ -568,19 +568,24 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
         </div>
 
         <aside id="mapSelectedCard" class="map-floating-card is-hidden" aria-live="polite">
-          <div class="map-floating-header">
-            <div>
-              <h3 id="mfcTitle">Select a station</h3>
-              <p id="mfcSubtitle" class="text-muted"></p>
+          <button type="button" id="mapSheetHandle" class="map-sheet-handle" aria-label="Collapse station summary" aria-expanded="true">
+            <span class="map-sheet-grabber" aria-hidden="true"></span>
+          </button>
+          <div class="map-sheet-content">
+            <div class="map-floating-header">
+              <div>
+                <h3 id="mfcTitle">Select a station</h3>
+                <p id="mfcSubtitle" class="text-muted"></p>
+              </div>
+              <button type="button" id="mfcCloseBtn" class="map-floating-close" aria-label="Close station summary">&times;</button>
             </div>
-            <button type="button" id="mfcCloseBtn" class="map-floating-close" aria-label="Close station summary">&times;</button>
-          </div>
-          <div id="mfcBadges" class="badge-row"></div>
-          <div id="mfcFuels" class="mfc-fuels-list"></div>
-          <div class="mfc-actions">
-            <a id="mfcDetailsLink" href="#" class="btn btn-primary btn-sm">Details</a>
-            <a id="mfcDirectionsLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Directions</a>
-            <a id="mfcReportLink" href="#" class="btn btn-outline-danger btn-sm">Report</a>
+            <div id="mfcBadges" class="badge-row"></div>
+            <div id="mfcFuels" class="mfc-fuels-list"></div>
+            <div class="mfc-actions">
+              <a id="mfcDetailsLink" href="#" class="btn btn-primary btn-sm">Details</a>
+              <a id="mfcDirectionsLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Directions</a>
+              <a id="mfcReportLink" href="#" class="btn btn-outline-danger btn-sm">Report</a>
+            </div>
           </div>
         </aside>
       </div>
@@ -748,6 +753,14 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
     const locationStatusText = document.getElementById('locationStatusText');
     const floatingCard = document.getElementById('mapSelectedCard');
     const mfcCloseBtn = document.getElementById('mfcCloseBtn');
+    const sheetHandle = document.getElementById('mapSheetHandle');
+
+    function setSheetCollapsed(collapsed) {
+      if (!floatingCard || !sheetHandle) return;
+      floatingCard.classList.toggle('is-collapsed', collapsed);
+      sheetHandle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      sheetHandle.setAttribute('aria-label', collapsed ? 'Expand station summary' : 'Collapse station summary');
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -831,11 +844,48 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       }
 
       floatingCard.classList.remove('is-hidden');
+      setSheetCollapsed(false);
     }
 
     if (mfcCloseBtn && floatingCard) {
       mfcCloseBtn.addEventListener('click', () => {
         floatingCard.classList.add('is-hidden');
+      });
+    }
+
+    if (sheetHandle && floatingCard) {
+      let pointerStartY = null;
+      let pointerDragged = false;
+      let suppressClick = false;
+
+      sheetHandle.addEventListener('pointerdown', (event) => {
+        pointerStartY = event.clientY;
+        pointerDragged = false;
+        sheetHandle.setPointerCapture(event.pointerId);
+      });
+
+      sheetHandle.addEventListener('pointerup', (event) => {
+        if (pointerStartY === null) return;
+        const deltaY = event.clientY - pointerStartY;
+        pointerStartY = null;
+        if (Math.abs(deltaY) > 24) {
+          setSheetCollapsed(deltaY > 0);
+          pointerDragged = true;
+          suppressClick = true;
+          window.setTimeout(() => {
+            suppressClick = false;
+            pointerDragged = false;
+          }, 300);
+        }
+      });
+
+      sheetHandle.addEventListener('pointercancel', () => {
+        pointerStartY = null;
+      });
+
+      sheetHandle.addEventListener('click', () => {
+        if (suppressClick || pointerDragged) return;
+        setSheetCollapsed(!floatingCard.classList.contains('is-collapsed'));
       });
     }
 
@@ -848,27 +898,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
     let selectedStationId = null;
     let sortByNearestActive = false;
     const markersByStationId = {};
-
-    function buildStationPopup(st) {
-      const topPrices = (st.fuels || []).slice(0, 4).map((f) =>
-        `<div><strong>${escapeHtml(f.fuel_name)}:</strong> ${formatPesoJs(f.price)}/L ${f.is_lowest ? '(Lowest)' : ''}</div>`
-      ).join('');
-      const distLine = st.distance_km !== null
-        ? `<div class="text-muted" style="font-size:0.8rem;">${Number(st.distance_km).toFixed(2)} km away</div>`
-        : '';
-      const dirLink = st.directions_url
-        ? ` &middot; <a href="${escapeHtml(st.directions_url)}" target="_blank" rel="noopener">Directions</a>`
-        : '';
-      return `
-        <div class="map-popup">
-          <strong>${escapeHtml(st.station_name)}</strong><br>
-          <span class="text-muted">Brgy. ${escapeHtml(st.barangay)}</span>
-          ${distLine}
-          <div style="margin:6px 0;">${topPrices}</div>
-          <a href="${escapeHtml(st.details_url)}">View Details &rarr;</a>${dirLink}
-        </div>
-      `;
-    }
 
     function upsertUserMarker(lat, lng, label, accuracyMeters, openPopupNow) {
       if (!map) return;
@@ -936,7 +965,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
           title: st.station_name
         }).addTo(map);
 
-        marker.bindPopup(buildStationPopup(st));
         marker.on('click', () => {
           selectedStationId = st.id;
           openFloatingCard(st);
@@ -978,7 +1006,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
         if (map && markersByStationId[sid]) {
           mapWrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
           map.setView([st.latitude, st.longitude], 15);
-          markersByStationId[sid].openPopup();
         }
       });
     });
@@ -987,8 +1014,8 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       if (!mapWrapper) return;
       mapWrapper.classList.toggle('is-fullscreen', enable);
       document.body.classList.toggle('map-fullscreen-open', enable);
-      if (enable && floatingCard) {
-        floatingCard.classList.add('is-hidden');
+      if (!enable && floatingCard) {
+        setSheetCollapsed(false);
       }
       if (map) {
         setTimeout(() => map.invalidateSize(true), 250);
@@ -1020,9 +1047,6 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
       stationsData.forEach((st) => {
         if (st.latitude !== null && st.longitude !== null) {
           st.distance_km = Number(haversineKm(lat, lng, st.latitude, st.longitude).toFixed(2));
-          if (markersByStationId[st.id]) {
-            markersByStationId[st.id].setPopupContent(buildStationPopup(st));
-          }
         }
       });
 

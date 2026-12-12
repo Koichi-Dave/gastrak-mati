@@ -188,9 +188,10 @@ if (isPost()) {
 
         // Optional evidence image upload via handleSecureUpload()
         $evidenceRelativePath = null;
-        if (empty($errors) && isset($_FILES['evidence']) && (int) ($_FILES['evidence']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        $evidenceUpload = $_FILES['photo_proof'] ?? $_FILES['evidence'] ?? null;
+        if (empty($errors) && is_array($evidenceUpload) && (int) ($evidenceUpload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
             $uploadResult = handleSecureUpload(
-                $_FILES['evidence'],
+                $evidenceUpload,
                 'uploads/evidence',
                 ['image/jpeg', 'image/png', 'image/webp'],
                 5242880
@@ -330,31 +331,37 @@ renderMotoristHeader('Report Price Discrepancy', 'report');
           <div class="form-row-two">
             <div class="form-group">
               <label for="reportedPrice" class="form-label">Observed Pump Price (₱ per Liter) *</label>
-              <input
-                type="number"
-                id="reportedPrice"
-                name="reported_price"
-                class="form-control"
-                step="0.01"
-                min="1"
-                max="999.99"
-                placeholder="e.g. 64.50"
-                value="<?= e($reportedPriceInput) ?>"
-                required
-              >
+              <div class="report-input-frame">
+                <input
+                  type="number"
+                  id="reportedPrice"
+                  name="reported_price"
+                  class="form-control report-input-native"
+                  step="0.01"
+                  min="1"
+                  max="999.99"
+                  placeholder="e.g. 64.50"
+                  value="<?= e($reportedPriceInput) ?>"
+                  required
+                >
+              </div>
               <small id="priceDiffHint" class="text-muted"></small>
             </div>
 
             <div class="form-group">
-              <label for="evidenceFile" class="form-label">Photo Proof (Optional — JPG, PNG, WebP, max 5 MB)</label>
-              <input
-                type="file"
-                id="evidenceFile"
-                name="evidence"
-                class="form-control"
-                accept="image/jpeg,image/png,image/webp"
-              >
-              <small class="text-muted">Photo of the pump meter or station signage helps BPLO verify faster.</small>
+              <label for="photoProof" class="form-label">Photo Proof (Optional)</label>
+              <label for="photoProof" class="gt-file-picker" role="button" tabindex="0" aria-label="Choose a photo proof file">
+                <input
+                  type="file"
+                  id="photoProof"
+                  name="photo_proof"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  hidden
+                >
+                <span class="gt-file-btn">Choose File</span>
+                <span id="photoProofName" class="gt-file-name" aria-live="polite">No file chosen</span>
+              </label>
+              <small class="text-muted">JPG, PNG, or WebP (max 5 MB). A photo of the pump meter or station signage helps BPLO verify faster.</small>
             </div>
           </div>
 
@@ -403,8 +410,27 @@ renderMotoristHeader('Report Price Discrepancy', 'report');
     const postedMetaEl = document.getElementById('postedPriceMeta');
     const reportedInput = document.getElementById('reportedPrice');
     const diffHintEl = document.getElementById('priceDiffHint');
+    const photoProofInput = document.getElementById('photoProof');
+    const photoProofName = document.getElementById('photoProofName');
+    const photoProofPicker = document.querySelector('.gt-file-picker');
 
     let activePostedPrice = null;
+
+    if (photoProofInput && photoProofName) {
+      photoProofInput.addEventListener('change', () => {
+        const selectedFile = photoProofInput.files && photoProofInput.files[0];
+        photoProofName.textContent = selectedFile ? selectedFile.name : 'No file chosen';
+      });
+    }
+
+    if (photoProofInput && photoProofPicker) {
+      photoProofPicker.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          photoProofInput.click();
+        }
+      });
+    }
 
     function updateDiffHint() {
       if (!diffHintEl || !reportedInput) return;

@@ -287,11 +287,6 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
     $bodyClass = trim((string) ($options['bodyClass'] ?? ''));
     $csrf = csrfToken();
 
-    $firstName = 'Motorist';
-    if (is_array($motorist) && !empty($motorist['full_name'])) {
-        $parts = explode(' ', trim((string) $motorist['full_name']));
-        $firstName = $parts[0] !== '' ? $parts[0] : 'Motorist';
-    }
     ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -302,9 +297,9 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
   <title><?= e($pageTitle) ?> — <?= e(APP_NAME) ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/main.css?v=11">
-  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css?v=45">
+  <link rel="stylesheet" href="<?= e(ASSETS_URL) ?>/css/public.css?v=56">
   <?php if ($withLeaflet): ?>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -318,7 +313,7 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
           <span class="brand-mark" aria-hidden="true">
             <img src="<?= e(ASSETS_URL) ?>/img/gastrak-fuel-logo.jpeg" alt="">
           </span>
-          <span><?= e(APP_NAME) ?></span>
+          <span class="brand-wordmark"><span class="brand-word-gastrak">GasTrak</span> <span class="brand-word-mati">Mati</span></span>
         </a>
       </div>
 
@@ -345,19 +340,35 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
       </nav>
 
       <div class="topbar-right">
+        <button
+          type="button"
+          class="header-about-btn"
+          id="aboutGasTrakBtn"
+          title="About GasTrak Mati"
+          aria-label="About GasTrak Mati"
+          aria-haspopup="dialog"
+          aria-controls="aboutGasTrakModal"
+        >
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 11v5"></path>
+            <path d="M12 8h.01"></path>
+          </svg>
+        </button>
         <?php if ($motorist): ?>
           <div class="account-menu" id="motoristAccountMenu">
             <button
               type="button"
-              class="account-trigger <?= in_array($activeNav, ['my-reports', 'profile'], true) ? 'is-active' : '' ?>"
+              class="account-trigger header-action-pill header-icon-action <?= in_array($activeNav, ['my-reports', 'profile'], true) ? 'is-active' : '' ?>"
               id="accountMenuBtn"
+              title="Account"
+              aria-label="Account"
               aria-expanded="false"
               aria-haspopup="true"
             >
-              <span class="account-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($firstName, 0, 1))) ?></span>
-              <span class="account-name"><?= e($firstName) ?></span>
-              <svg class="account-caret" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+              <svg class="header-user-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M5 21v-1a7 7 0 0 1 14 0v1"></path>
               </svg>
             </button>
 
@@ -379,8 +390,11 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
             </div>
           </div>
         <?php else: ?>
-          <a href="<?= e(BASE_URL) ?>/motorist/auth.php" class="btn-signin-pill <?= $activeNav === 'auth' ? 'is-active' : '' ?>">
-            Motorist Sign In
+          <a href="<?= e(BASE_URL) ?>/motorist/auth.php" class="btn-signin-pill header-action-pill header-icon-action <?= $activeNav === 'auth' ? 'is-active' : '' ?>" title="Motorist Sign In" aria-label="Motorist Sign In">
+            <svg class="header-user-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="4"></circle>
+              <path d="M5 21v-1a7 7 0 0 1 14 0v1"></path>
+            </svg>
           </a>
         <?php endif; ?>
       </div>
@@ -438,33 +452,113 @@ function renderMotoristHeader(string $pageTitle, string $activeNav = 'prices', a
     <?php endif; ?>
   </nav>
 
+  <div class="about-modal-backdrop" id="aboutGasTrakModal" aria-hidden="true">
+    <section class="about-modal" role="dialog" aria-modal="true" aria-labelledby="aboutGasTrakTitle" aria-describedby="aboutGasTrakDescription">
+      <header class="about-modal-header">
+        <div>
+          <span class="about-modal-badge">CITY GOVERNMENT OF MATI</span>
+          <h2 id="aboutGasTrakTitle">About GasTrak Mati</h2>
+        </div>
+        <button type="button" class="about-modal-close" id="aboutGasTrakClose" aria-label="Close About GasTrak Mati">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </header>
+      <div class="about-modal-body" id="aboutGasTrakDescription">
+        <section class="about-modal-section">
+          <h3>History &amp; Purpose</h3>
+          <p>GasTrak Mati was conceptualized by Mark Dave B. Tamala as a final project for Integrative Programming 2, born out of a goal to bridge local fuel price transparency and practical civic utility in Mati City. Designed in alignment with the City Government of Mati's public service initiatives, the platform empowers motorists to compare verified retail fuel prices across barangays, calculate refueling expenses, and report pump price discrepancies in real time.</p>
+        </section>
+        <section class="about-modal-section">
+          <h3>Development Team</h3>
+          <ul class="about-team-list">
+            <li><strong>Mark Dave B. Tamala</strong></li>
+            <li><strong>Gerald Maynocao</strong></li>
+            <li><strong>Ariel Cristian Romano</strong></li>
+            <li><strong>Eric Milan Tucoyo</strong></li>
+            <li><strong>Junnryn Manuel</strong></li>
+            <li><strong>Maykyla Villamero</strong></li>
+          </ul>
+          <p class="about-team-note">Developed collaboratively by the BSIT Business Analytics student development team to modernize local fuel price transparency and public service delivery in Mati City.</p>
+        </section>
+      </div>
+    </section>
+  </div>
+
   <script>
   (function () {
     const btn = document.getElementById('accountMenuBtn');
     const dropdown = document.getElementById('accountDropdown');
-    if (!btn || !dropdown) return;
 
     function toggleDropdown(open) {
+      if (!btn || !dropdown) return;
       dropdown.classList.toggle('is-open', open);
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleDropdown(!dropdown.classList.contains('is-open'));
-    });
+    if (btn && dropdown) {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDropdown(!dropdown.classList.contains('is-open'));
+      });
 
-    document.addEventListener('click', (e) => {
-      if (dropdown.classList.contains('is-open') && !dropdown.contains(e.target) && !btn.contains(e.target)) {
-        toggleDropdown(false);
-      }
-    });
+      document.addEventListener('click', (e) => {
+        if (dropdown.classList.contains('is-open') && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+          toggleDropdown(false);
+        }
+      });
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && dropdown.classList.contains('is-open')) {
-        toggleDropdown(false);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dropdown.classList.contains('is-open')) {
+          toggleDropdown(false);
+        }
+      });
+    }
+
+    const aboutBtn = document.getElementById('aboutGasTrakBtn');
+    const aboutModal = document.getElementById('aboutGasTrakModal');
+    const aboutCloseBtn = document.getElementById('aboutGasTrakClose');
+    let lastAboutFocus = null;
+
+    function setAboutModalOpen(open) {
+      if (!aboutModal || !aboutBtn) return;
+      aboutModal.classList.toggle('is-open', open);
+      aboutModal.setAttribute('aria-hidden', open ? 'false' : 'true');
+      document.body.classList.toggle('about-modal-open', open);
+      if (open) {
+        lastAboutFocus = document.activeElement;
+        aboutCloseBtn?.focus();
+      } else {
+        (lastAboutFocus instanceof HTMLElement ? lastAboutFocus : aboutBtn).focus();
       }
-    });
+    }
+
+    if (aboutBtn && aboutModal && aboutCloseBtn) {
+      aboutBtn.addEventListener('click', () => setAboutModalOpen(true));
+      aboutCloseBtn.addEventListener('click', () => setAboutModalOpen(false));
+      aboutModal.addEventListener('click', (event) => {
+        if (event.target === aboutModal) setAboutModalOpen(false);
+      });
+      aboutModal.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const focusable = aboutModal.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && aboutModal.classList.contains('is-open')) {
+          setAboutModalOpen(false);
+        }
+      });
+    }
   })();
   </script>
 <?php
