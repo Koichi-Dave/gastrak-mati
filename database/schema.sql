@@ -47,6 +47,8 @@ CREATE TABLE `gasoline_stations` (
   `temporary_hours_starts_at` datetime DEFAULT NULL,
   `temporary_hours_ends_at` datetime DEFAULT NULL,
   `stock_status` enum('available','low','out_of_stock') NOT NULL DEFAULT 'available',
+  `emergency_closed` tinyint(1) NOT NULL DEFAULT 0,
+  `emergency_closed_at` datetime DEFAULT NULL,
   `board_photo_path` varchar(255) DEFAULT NULL,
   `onboarding_completed` tinyint(1) NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,

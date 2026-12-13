@@ -10,12 +10,14 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
+require_once dirname(__DIR__, 2) . '/includes/station_hours.php';
 require_once __DIR__ . '/_helpers.php';
 
 initSession();
 $pdo = getDB();
 ensureDiscrepancySchema($pdo);
 $motorist = $_SESSION['motorist_user'] ?? null;
+ensureStationHoursColumns($pdo);
 
 $stationIdRaw = $_GET['id'] ?? '';
 $stationId = (ctype_digit((string) $stationIdRaw) && (int) $stationIdRaw > 0)
@@ -27,7 +29,10 @@ if ($stationId > 0) {
     $stmt = $pdo->prepare(
         'SELECT id, station_name, brand, permit_number, barangay, address,
                 latitude, longitude, contact_number, operating_hours,
-                operating_status, stock_status, board_photo_path, updated_at
+                operating_status, temporary_operating_hours,
+                temporary_operating_status, temporary_hours_starts_at, temporary_hours_ends_at,
+                emergency_closed, emergency_closed_at,
+                stock_status, board_photo_path, updated_at
          FROM gasoline_stations
          WHERE id = :id AND is_active = 1
          LIMIT 1'
@@ -70,6 +75,8 @@ if (!$station) {
     renderMotoristFooter();
     exit;
 }
+
+$station = array_merge($station, stationOperatingState($station));
 
 $benchmarks = fetchCitywideLowestPrices($pdo);
 
@@ -230,7 +237,7 @@ renderMotoristHeader((string) $station['station_name'], 'prices', ['withLeaflet'
           <span class="info-value"><?= e($station['permit_number']) ?></span>
         </div>
         <div class="detail-info-item">
-          <span class="info-label">Operating Hours</span>
+          <span class="info-label">Daily Operating Hours</span>
           <span class="info-value"><?= e($station['operating_hours']) ?></span>
         </div>
         <div class="detail-info-item">

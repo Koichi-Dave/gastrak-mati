@@ -9,9 +9,11 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
 require_once dirname(__DIR__, 2) . '/includes/functions.php';
+require_once dirname(__DIR__, 2) . '/includes/station_hours.php';
 
 $bploUser = requireBplo();
 $pdo = DatabaseConnection::getInstance();
+ensureStationHoursColumns($pdo);
 
 $pageTitle = 'Monitoring Reports';
 $activeNav = 'reports';
@@ -153,10 +155,14 @@ function fetchReportDataset(
         $regWhere = $regConditions !== [] ? 'WHERE ' . implode(' AND ', $regConditions) : '';
 
         $sql = '
-            SELECT gs.station_name AS "Station Name", gs.brand AS Brand,
+            SELECT gs.id, gs.operating_hours, gs.operating_status,
+                   gs.temporary_operating_hours, gs.temporary_operating_status,
+                   gs.temporary_hours_starts_at, gs.temporary_hours_ends_at,
+                   gs.emergency_closed, gs.emergency_closed_at,
+                   gs.station_name AS "Station Name", gs.brand AS Brand,
                    gs.barangay AS Barangay, gs.address AS Address,
                    gs.permit_number AS "Permit No.", gs.contact_number AS "Contact No.",
-                   gs.operating_status AS "Operating Status", gs.stock_status AS "Stock Status",
+                   gs.stock_status AS "Stock Status",
                    sa.full_name AS "Manager Name", sa.email AS "Manager Email",
                    CASE WHEN gs.is_active = 1 THEN \'Active\' ELSE \'Inactive\' END AS "Account Status",
                    CASE WHEN gs.onboarding_completed = 1 THEN \'Onboarded\' ELSE \'Pending\' END AS "Onboarding"
@@ -168,6 +174,21 @@ function fetchReportDataset(
         $stmt = $pdo->prepare($sql);
         $stmt->execute($regParams);
         $rows = $stmt->fetchAll();
+        foreach ($rows as &$row) {
+            $row['Operating Status'] = stationOperatingState($row)['operating_status'];
+            unset(
+                $row['id'],
+                $row['operating_hours'],
+                $row['operating_status'],
+                $row['temporary_operating_hours'],
+                $row['temporary_operating_status'],
+                $row['temporary_hours_starts_at'],
+                $row['temporary_hours_ends_at'],
+                $row['emergency_closed'],
+                $row['emergency_closed_at']
+            );
+        }
+        unset($row);
         $columns = [
             'Station Name', 'Brand', 'Barangay', 'Address', 'Permit No.', 'Contact No.',
             'Operating Status', 'Stock Status', 'Manager Name', 'Manager Email', 'Account Status', 'Onboarding',

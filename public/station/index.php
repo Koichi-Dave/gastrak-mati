@@ -18,8 +18,6 @@ $accountId = (int) $station['account_id'];
 
 $pdo = getDB();
 ensureStationHoursColumns($pdo);
-$effectiveHoursSql = stationEffectiveOperatingHoursSql('gs');
-$effectiveStatusSql = stationEffectiveOperatingStatusSql('gs');
 
 // Handle inline notification mark-as-read actions
 if (isPost()) {
@@ -76,11 +74,14 @@ $overviewStmt = $pdo->prepare(
         gs.barangay,
         gs.address,
         gs.contact_number,
-        {$effectiveHoursSql} AS operating_hours,
-        {$effectiveStatusSql} AS operating_status,
-        (gs.temporary_hours_starts_at <= NOW() AND gs.temporary_hours_ends_at > NOW()) AS is_temporary_hours_active,
+        gs.operating_hours,
+        gs.operating_status,
+        gs.temporary_operating_hours,
+        gs.temporary_operating_status,
         gs.temporary_hours_starts_at,
         gs.temporary_hours_ends_at,
+        gs.emergency_closed,
+        gs.emergency_closed_at,
         gs.stock_status,
         sa.id AS account_id,
         sa.full_name AS manager_name,
@@ -103,7 +104,9 @@ if (!$overview) {
     redirect(BASE_URL . '/station/login.php');
 }
 
-$temporaryHoursActive = (bool) $overview['is_temporary_hours_active'];
+$operatingState = stationOperatingState($overview);
+$overview = array_merge($overview, $operatingState);
+$temporaryHoursActive = $operatingState['is_temporary_hours_active'];
 
 // Keep session snapshot aligned with current DB profile
 $_SESSION['station_user']['station_name'] = $overview['station_name'];

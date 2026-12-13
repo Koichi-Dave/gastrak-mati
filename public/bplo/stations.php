@@ -9,9 +9,11 @@ declare(strict_types=1);
 use Bplo\Preferences\BploPortalPreferences;
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/station_hours.php';
 
 $bploUser = requireBplo();
 $pdo = getDB();
+ensureStationHoursColumns($pdo);
 
 $pageTitle = 'Station Records';
 $activeNav = 'stations';
@@ -69,6 +71,10 @@ BploPortalPreferences::setTableFilter('stations', [
 $stmt = $pdo->prepare(
     'SELECT gs.id, gs.station_name, gs.brand, gs.barangay, gs.address, gs.contact_number,
             gs.permit_number, gs.onboarding_completed, gs.is_active,
+            gs.operating_hours, gs.operating_status,
+            gs.temporary_operating_hours, gs.temporary_operating_status,
+            gs.temporary_hours_starts_at, gs.temporary_hours_ends_at,
+            gs.emergency_closed, gs.emergency_closed_at,
             sa.full_name AS manager_name,
             (SELECT GROUP_CONCAT(ft.name ORDER BY ft.sort_order SEPARATOR \', \')
              FROM station_fuel_types sft
@@ -81,6 +87,10 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute($params);
 $stations = $stmt->fetchAll();
+foreach ($stations as &$stationRow) {
+    $stationRow = array_merge($stationRow, stationOperatingState($stationRow));
+}
+unset($stationRow);
 
 require __DIR__ . '/_layout_top.php';
 ?>
@@ -142,6 +152,11 @@ require __DIR__ . '/_layout_top.php';
                   <span class="bplo-badge <?= (int) $s['is_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
                     <?= (int) $s['is_active'] === 1 ? 'Active' : 'Inactive' ?>
                   </span>
+                  <?php if ((int) $s['is_active'] === 1): ?>
+                    <span class="bplo-badge <?= $s['operating_status'] === 'open' ? 'badge-active' : ($s['operating_status'] === 'limited' ? 'badge-under-review' : 'badge-outdated') ?>">
+                      <?= !empty($s['is_emergency_closed']) ? 'Emergency Closure' : ($s['operating_status'] === 'open' ? 'Open now' : ($s['operating_status'] === 'limited' ? 'Limited' : 'Closed now')) ?>
+                    </span>
+                  <?php endif; ?>
                 </td>
                 <td style="padding: 16px 14px; vertical-align: middle; white-space: nowrap;">
                   <span class="bplo-badge <?= (int) $s['onboarding_completed'] === 1 ? 'badge-active' : 'badge-inactive' ?>">

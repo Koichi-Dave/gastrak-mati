@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/auth.php';
 require_once dirname(__DIR__) . '/includes/cookies.php';
+require_once dirname(__DIR__) . '/includes/station_hours.php';
 require_once __DIR__ . '/motorist/_helpers.php';
 
 initSession();
 setLastPortalHint('motorist');
 
 $pdo = getDB();
+ensureStationHoursColumns($pdo);
 $motorist = $_SESSION['motorist_user'] ?? null;
 
 const MATI_DEFAULT_LAT = 6.9551200;
@@ -50,6 +52,12 @@ $stationSql = '
         gs.contact_number,
         gs.operating_hours,
         gs.operating_status,
+        gs.temporary_operating_hours,
+        gs.temporary_operating_status,
+        gs.temporary_hours_starts_at,
+        gs.temporary_hours_ends_at,
+        gs.emergency_closed,
+        gs.emergency_closed_at,
         gs.stock_status
     FROM gasoline_stations gs
     WHERE gs.is_active = 1
@@ -121,6 +129,7 @@ $initialVisibleCount = 0;
 
 foreach ($rawStations as $st) {
     $sid = (int) $st['id'];
+    $operatingState = stationOperatingState($st);
     $offeredFuels = $pricesByStation[$sid] ?? [];
 
     $matchesBarangay = ($selectedBarangay === '' || strcasecmp((string) $st['barangay'], $selectedBarangay) === 0);
@@ -209,8 +218,8 @@ foreach ($rawStations as $st) {
         'latitude'            => $lat,
         'longitude'           => $lng,
         'contact_number'      => (string) ($st['contact_number'] ?? ''),
-        'operating_hours'     => (string) $st['operating_hours'],
-        'operating_status'    => (string) $st['operating_status'],
+        'operating_hours'     => $operatingState['operating_hours'],
+        'operating_status'    => $operatingState['operating_status'],
         'stock_status'        => (string) $st['stock_status'],
         'fuels'               => $offeredFuels,
         'lowest_count'        => $lowestCount,
@@ -800,6 +809,17 @@ renderMotoristHeader('Mati City Fuel Price Board', 'prices', ['withLeaflet' => t
 
       const badges = [];
       badges.push(`<span class="badge badge-neutral">${escapeHtml(station.brand)}</span>`);
+      let operatingBadge;
+      if (station.operating_status === 'open') {
+        operatingBadge = { label: 'Open now', className: 'badge-success' };
+      } else if (station.operating_status === 'limited') {
+        operatingBadge = { label: 'Limited Hours', className: 'badge-warning' };
+      } else {
+        operatingBadge = { label: 'Closed now', className: 'badge-danger' };
+      }
+      badges.push(
+        `<span class="badge ${operatingBadge.className}">${operatingBadge.label}</span>`
+      );
       if (station.is_most_lowest) {
         badges.push('<span class="badge badge-star">★ Most Lowest Prices</span>');
       } else if (station.lowest_count > 0) {

@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
 require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
+require_once dirname(__DIR__, 2) . '/includes/station_hours.php';
 
 $bploUser = requireBplo();
 $pdo = getDB();
+ensureStationHoursColumns($pdo);
 
 $pageTitle = 'Station Profile';
 $activeNav = 'stations';
@@ -26,7 +28,10 @@ $historyFuelFilter = (string) ($_GET['fuel_type'] ?? '');
 
 $stationStmt = $pdo->prepare(
     'SELECT gs.id, gs.station_name, gs.brand, gs.barangay, gs.address, gs.contact_number,
-            gs.permit_number, gs.latitude, gs.longitude, gs.operating_hours, gs.operating_status,
+            gs.permit_number, gs.latitude, gs.longitude, gs.operating_hours,
+            gs.operating_status, gs.temporary_operating_hours, gs.temporary_operating_status,
+            gs.temporary_hours_starts_at, gs.temporary_hours_ends_at,
+            gs.emergency_closed, gs.emergency_closed_at,
             gs.stock_status, gs.board_photo_path, gs.onboarding_completed, gs.is_active, gs.created_at
      FROM gasoline_stations gs
      WHERE gs.id = :id
@@ -39,6 +44,8 @@ if ($station === false) {
     header('Location: ' . BASE_URL . '/bplo/stations.php');
     exit;
 }
+
+$station = array_merge($station, stationOperatingState($station));
 
 $accountStmt = $pdo->prepare(
     'SELECT sa.id, sa.full_name AS manager_name, sa.email, sa.must_change_password,
@@ -169,12 +176,13 @@ $managerDisplay = $account !== false && !empty($account['manager_name'])
 $isStationActive = (int) $station['is_active'] === 1;
 $isOnboarded = (int) $station['onboarding_completed'] === 1;
 $opStatus = strtolower((string) ($station['operating_status'] ?? 'open'));
+$isEmergencyClosed = !empty($station['is_emergency_closed']);
 $opBadgeClass = match ($opStatus) {
     'open'    => 'badge-active',
     'limited' => 'badge-under-review',
     default   => 'badge-outdated',
 };
-$opLabel = 'Operating: ' . ucfirst($opStatus);
+$opLabel = $isEmergencyClosed ? 'Emergency Closure' : 'Operating: ' . ucfirst($opStatus);
 
 $stockRaw = strtolower((string) ($station['stock_status'] ?? 'available'));
 $stockBadgeClass = match ($stockRaw) {
@@ -352,7 +360,7 @@ require __DIR__ . '/_layout_top.php';
 
           <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
-            <span class="bplo-station-info-label">Operating Hours</span>
+            <span class="bplo-station-info-label">Daily Operating Hours</span>
             <span class="bplo-station-info-val"><?= e($station['operating_hours']) ?></span>
           </div>
         </div>

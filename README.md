@@ -66,6 +66,10 @@ Ensure the web server can write to `storage/uploads/boards/`, `storage/uploads/e
 
 The schema includes the account setup flags. Existing databases add these columns safely when the station login, registration, password-change, or BPLO account-provisioning page is opened.
 
+## Station Operating Schedule
+
+Station managers set one opening and closing time range in **Live Stock & Operating Hours**; it applies every day of the week. The station, BPLO, and motorist portals derive the current Open/Closed status from that range using Mati local time. A station manager can also close the station immediately for an unexpected shutdown; that override remains until the manager resumes scheduled hours. Any active temporary status change takes precedence over regular hours until its configured end time. Existing databases add the emergency-closure fields automatically when an affected portal page is opened.
+
 ---
 
 ## Team Branch & Folder Ownership (3-Developer Workflow)

@@ -21,7 +21,7 @@ ensureStationHoursColumns($pdo);
 
 function parseStationHoursDateTime(string $value): ?DateTimeImmutable
 {
-    $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value);
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value, stationBusinessTimezone());
     $errors = DateTimeImmutable::getLastErrors();
     if (
         $date === false
@@ -34,32 +34,6 @@ function parseStationHoursDateTime(string $value): ?DateTimeImmutable
     return $date;
 }
 
-function regularOperatingHoursDuration(string $hours): string
-{
-    if (preg_match('/^\s*(\d{1,2})\s+hours?\s+per\s+day\s*$/i', $hours, $matches)) {
-        $duration = (int) $matches[1];
-        return $duration >= 1 && $duration <= 24 ? (string) $duration : '';
-    }
-
-    $range = preg_split('/\s*(?:-|–|to)\s*/i', trim($hours));
-    if (!is_array($range) || count($range) !== 2) {
-        return '';
-    }
-
-    $start = DateTimeImmutable::createFromFormat('!g:i A', trim($range[0]));
-    $end = DateTimeImmutable::createFromFormat('!g:i A', trim($range[1]));
-    if ($start === false || $end === false) {
-        return '';
-    }
-
-    $seconds = $end->getTimestamp() - $start->getTimestamp();
-    if ($seconds <= 0) {
-        $seconds += 86400;
-    }
-
-    return (string) max(1, min(24, (int) round($seconds / 3600)));
-}
-
 $stationStmt = $pdo->prepare(
     'SELECT
         station_name,
@@ -70,6 +44,8 @@ $stationStmt = $pdo->prepare(
         temporary_operating_status,
         temporary_hours_starts_at,
         temporary_hours_ends_at,
+        emergency_closed,
+        emergency_closed_at,
         stock_hours_updated_at
      FROM gasoline_stations
      WHERE id = :station_id
@@ -112,18 +88,19 @@ $stockLabels = [
     'out_of_stock' => 'Out of Stock',
 ];
 
-$regularHoursInput = regularOperatingHoursDuration((string) $stationInfo['operating_hours']);
-$regularStatusInput = (string) $stationInfo['operating_status'];
+$operatingHours = stationLegacyOperatingHours((string) $stationInfo['operating_hours']);
+$openingTimeInput = $operatingHours['open'];
+$closingTimeInput = $operatingHours['close'];
 $temporaryEnabled = $stationInfo['temporary_hours_starts_at'] !== null
     && $stationInfo['temporary_hours_ends_at'] !== null
     && $stationInfo['temporary_operating_status'] !== null;
 $temporaryHoursInput = (string) ($stationInfo['temporary_operating_hours'] ?? '');
 $temporaryStatusInput = (string) ($stationInfo['temporary_operating_status'] ?? 'closed');
 $temporaryStartInput = $stationInfo['temporary_hours_starts_at'] !== null
-    ? date('Y-m-d\TH:i', strtotime((string) $stationInfo['temporary_hours_starts_at']))
+    ? (new DateTimeImmutable((string) $stationInfo['temporary_hours_starts_at'], stationBusinessTimezone()))->format('Y-m-d\TH:i')
     : '';
 $temporaryEndInput = $stationInfo['temporary_hours_ends_at'] !== null
-    ? date('Y-m-d\TH:i', strtotime((string) $stationInfo['temporary_hours_ends_at']))
+    ? (new DateTimeImmutable((string) $stationInfo['temporary_hours_ends_at'], stationBusinessTimezone()))->format('Y-m-d\TH:i')
     : '';
 $stockByFuel = [];
 foreach ($offeredFuels as $fuel) {
@@ -132,25 +109,81 @@ foreach ($offeredFuels as $fuel) {
 $originalStockByFuel = $stockByFuel;
 $errors = [];
 
-if (isPost()) {
+if (isPost() && isset($_POST['emergency_action'])) {
+    $emergencyAction = is_string($_POST['emergency_action']) ? $_POST['emergency_action'] : '';
+    if (!verifyCsrfToken(isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : null)) {
+        $errors[] = 'Your security token expired. Please refresh the page and try again.';
+    } elseif (!in_array($emergencyAction, ['close_now', 'resume_schedule'], true)) {
+        $errors[] = 'Select a valid emergency closure action.';
+    } else {
+        $shouldClose = $emergencyAction === 'close_now';
+        $currentlyClosed = !empty($stationInfo['emergency_closed']);
+        if ($shouldClose === $currentlyClosed) {
+            setFlash('success', $shouldClose ? 'The emergency closure is already active.' : 'The emergency closure is already cleared.');
+            redirect(BASE_URL . '/station/stock-hours.php');
+        }
+
+        try {
+            $pdo->beginTransaction();
+            $emergencyUpdate = $pdo->prepare(
+                'UPDATE gasoline_stations
+                 SET emergency_closed = :emergency_closed,
+                     emergency_closed_at = :emergency_closed_at,
+                     stock_hours_updated_at = CURRENT_TIMESTAMP
+                 WHERE id = :station_id'
+            );
+            $emergencyUpdate->execute([
+                ':emergency_closed' => $shouldClose ? 1 : 0,
+                ':emergency_closed_at' => $shouldClose
+                    ? (new DateTimeImmutable('now', stationBusinessTimezone()))->format('Y-m-d H:i:s')
+                    : null,
+                ':station_id' => $stationId,
+            ]);
+
+            $details = json_encode([
+                'Emergency closure' => [
+                    'from' => $currentlyClosed ? 'closed' : 'regular schedule',
+                    'to' => $shouldClose ? 'closed' : 'regular schedule',
+                ],
+            ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $subject = new StationHoursSubject();
+            $subject->attach(new StationHoursAuditObserver($pdo));
+            $subject->notify('stock_hours_updated', [
+                'account_id' => $accountId,
+                'details' => $details,
+            ]);
+            $pdo->commit();
+
+            setFlash('success', $shouldClose
+                ? 'The station is now marked Closed. Resume scheduled hours when it reopens.'
+                : 'The emergency closure is cleared. Scheduled operating hours now determine status.');
+            redirect(BASE_URL . '/station/stock-hours.php');
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Emergency station closure update failed: ' . $e->getMessage());
+            $errors[] = 'Unable to update the emergency closure right now. No changes were saved; please try again.';
+        }
+    }
+}
+
+if (isPost() && !isset($_POST['emergency_action'])) {
     if (!verifyCsrfToken(isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : null)) {
         $errors[] = 'Your security token expired. Please refresh the page and try again.';
     } else {
-        $regularHoursInput = trim((string) ($_POST['operating_hours'] ?? ''));
-        $regularStatusInput = (string) ($_POST['operating_status'] ?? '');
+        $openingTimeInput = is_string($_POST['opening_time'] ?? null) ? $_POST['opening_time'] : '';
+        $closingTimeInput = is_string($_POST['closing_time'] ?? null) ? $_POST['closing_time'] : '';
         $temporaryEnabled = ($_POST['temporary_enabled'] ?? '') === '1';
         $temporaryHoursInput = trim((string) ($_POST['temporary_operating_hours'] ?? ''));
         $temporaryStatusInput = (string) ($_POST['temporary_operating_status'] ?? '');
         $temporaryStartInput = trim((string) ($_POST['temporary_hours_starts_at'] ?? ''));
         $temporaryEndInput = trim((string) ($_POST['temporary_hours_ends_at'] ?? ''));
 
-        if (!preg_match('/^(?:[1-9]|1\d|2[0-4])$/D', $regularHoursInput)) {
-            $errors[] = 'Select regular operating hours from 1 to 24 hours per day.';
-        } else {
-            $regularHoursInput = (string) ((int) $regularHoursInput);
-        }
-        if (!in_array($regularStatusInput, $allowedStatuses, true)) {
-            $errors[] = 'Select a valid regular operating status.';
+        $validTime = static fn (string $time): bool =>
+            preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $time) === 1;
+        if (!$validTime($openingTimeInput) || !$validTime($closingTimeInput)) {
+            $errors[] = 'Select valid daily opening and closing times.';
         }
 
         if ($temporaryEnabled) {
@@ -207,7 +240,7 @@ if (isPost()) {
         }
 
         if (empty($errors)) {
-            $newRegularHours = $regularHoursInput . ' hours per day';
+            $newRegularHours = stationFormatOperatingHoursRange($openingTimeInput, $closingTimeInput);
             $newTemporaryHours = $temporaryEnabled && $temporaryHoursInput !== '' ? $temporaryHoursInput : null;
             $newTemporaryStatus = $temporaryEnabled ? $temporaryStatusInput : null;
             $newTemporaryStart = $temporaryEnabled ? $temporaryStart->format('Y-m-d H:i:s') : null;
@@ -216,7 +249,6 @@ if (isPost()) {
 
             $stationFields = [
                 'Regular operating hours' => [(string) $stationInfo['operating_hours'], $newRegularHours],
-                'Regular operating status' => [(string) $stationInfo['operating_status'], $regularStatusInput],
                 'Temporary hours' => [$stationInfo['temporary_operating_hours'], $newTemporaryHours],
                 'Temporary status' => [$stationInfo['temporary_operating_status'], $newTemporaryStatus],
                 'Temporary start' => [$stationInfo['temporary_hours_starts_at'], $newTemporaryStart],
@@ -254,7 +286,6 @@ if (isPost()) {
                 $updateStation = $pdo->prepare(
                     'UPDATE gasoline_stations
                      SET operating_hours = :operating_hours,
-                         operating_status = :operating_status,
                          stock_status = :stock_status,
                          temporary_operating_hours = :temporary_operating_hours,
                          temporary_operating_status = :temporary_operating_status,
@@ -265,7 +296,6 @@ if (isPost()) {
                 );
                 $updateStation->execute([
                     ':operating_hours' => $newRegularHours,
-                    ':operating_status' => $regularStatusInput,
                     ':stock_status' => $overallStockStatus,
                     ':temporary_operating_hours' => $newTemporaryHours,
                     ':temporary_operating_status' => $newTemporaryStatus,
@@ -336,17 +366,12 @@ $flash = getFlash();
 $unreadCount = stationUnreadCount($pdo, $stationId);
 $temporaryStartValue = $stationInfo['temporary_hours_starts_at'];
 $temporaryEndValue = $stationInfo['temporary_hours_ends_at'];
-$now = new DateTimeImmutable();
-$temporaryActive = $temporaryStartValue !== null
-    && $temporaryEndValue !== null
-    && new DateTimeImmutable((string) $temporaryStartValue) <= $now
-    && new DateTimeImmutable((string) $temporaryEndValue) > $now;
-$currentHours = $temporaryActive && !empty($stationInfo['temporary_operating_hours'])
-    ? (string) $stationInfo['temporary_operating_hours']
-    : (string) $stationInfo['operating_hours'];
-$currentStatus = $temporaryActive && $stationInfo['temporary_operating_status'] !== null
-    ? (string) $stationInfo['temporary_operating_status']
-    : (string) $stationInfo['operating_status'];
+$now = new DateTimeImmutable('now', stationBusinessTimezone());
+$currentOperatingState = stationOperatingState($stationInfo, $now);
+$temporaryActive = $currentOperatingState['is_temporary_hours_active'];
+$emergencyClosed = $currentOperatingState['is_emergency_closed'];
+$currentHours = $currentOperatingState['operating_hours'];
+$currentStatus = $currentOperatingState['operating_status'];
 $statusBadgeClass = [
     'open' => 'badge-success',
     'closed' => 'badge-danger',
@@ -438,27 +463,16 @@ renderStationShellStart($station, 'Live Stock & Operating Hours', 'stock-hours',
       </fieldset>
 
       <fieldset class="stock-hours-fieldset">
-        <legend class="form-label">Regular Operating Schedule</legend>
+        <legend class="form-label">Daily Operating Hours</legend>
+        <p class="text-muted">These hours apply every day of the week. A closing time earlier than the opening time means the station closes the next day. Use the same opening and closing time for 24-hour operation.</p>
         <div class="form-grid-2">
           <div class="form-group">
-            <label class="form-label" for="operating_hours">Regular Hours Open per Day</label>
-            <select class="form-control" id="operating_hours" name="operating_hours" required>
-              <option value="">Select daily operating hours</option>
-              <?php for ($hours = 1; $hours <= 24; $hours++): ?>
-                <option value="<?= e((string) $hours) ?>" <?= $regularHoursInput === (string) $hours ? 'selected' : '' ?>>
-                  <?= e((string) $hours) ?> <?= $hours === 1 ? 'hour' : 'hours' ?> per day
-                </option>
-              <?php endfor; ?>
-            </select>
-            <span class="text-muted" style="font-size: 0.78rem;">Choose the total number of hours the station is open each day.</span>
+            <label class="form-label" for="opening_time">Opens</label>
+            <input class="form-control" type="time" id="opening_time" name="opening_time" value="<?= e($openingTimeInput) ?>" required>
           </div>
           <div class="form-group">
-            <label class="form-label" for="operating_status">Regular Status</label>
-            <select class="form-control" id="operating_status" name="operating_status" required>
-              <?php foreach ($statusLabels as $value => $label): ?>
-                <option value="<?= e($value) ?>" <?= $regularStatusInput === $value ? 'selected' : '' ?>><?= e($label) ?></option>
-              <?php endforeach; ?>
-            </select>
+            <label class="form-label" for="closing_time">Closes</label>
+            <input class="form-control" type="time" id="closing_time" name="closing_time" value="<?= e($closingTimeInput) ?>" required>
           </div>
         </div>
       </fieldset>
@@ -512,17 +526,38 @@ renderStationShellStart($station, 'Live Stock & Operating Hours', 'stock-hours',
         <span class="badge <?= e($statusBadgeClass[$currentStatus] ?? 'badge-neutral') ?>"><?= e($statusLabels[$currentStatus] ?? ucfirst($currentStatus)) ?></span>
       </div>
       <p class="stock-hours-current-hours"><strong><?= e($currentHours) ?></strong></p>
-      <?php if ($temporaryActive): ?>
+      <?php if ($emergencyClosed && $stationInfo['emergency_closed_at'] !== null): ?>
         <p class="stock-hours-active-notice">
-          Temporary schedule active until <?= e(date('M j, Y · g:i A', strtotime((string) $temporaryEndValue))) ?>.
+          Emergency closure started <?= e((new DateTimeImmutable((string) $stationInfo['emergency_closed_at'], stationBusinessTimezone()))->format('M j, Y · g:i A')) ?>.
         </p>
-      <?php elseif ($temporaryEnabled && strtotime((string) $temporaryStartValue) > time()): ?>
-        <p class="text-muted">Temporary change starts <?= e(date('M j, Y · g:i A', strtotime((string) $temporaryStartValue))) ?>.</p>
+      <?php endif; ?>
+      <?php if ($emergencyClosed): ?>
+        <p class="stock-hours-active-notice">Emergency closure overrides the daily hours and any temporary status change.</p>
+      <?php elseif ($temporaryActive): ?>
+        <p class="stock-hours-active-notice">
+          Temporary schedule active until <?= e((new DateTimeImmutable((string) $temporaryEndValue, stationBusinessTimezone()))->format('M j, Y · g:i A')) ?>.
+        </p>
+      <?php elseif ($temporaryEnabled && new DateTimeImmutable((string) $temporaryStartValue, stationBusinessTimezone()) > $now): ?>
+        <p class="text-muted">Temporary change starts <?= e((new DateTimeImmutable((string) $temporaryStartValue, stationBusinessTimezone()))->format('M j, Y · g:i A')) ?>.</p>
       <?php elseif ($temporaryEnabled): ?>
         <p class="text-muted">The scheduled temporary change has ended; regular hours are in effect.</p>
       <?php else: ?>
         <p class="text-muted">Regular operating schedule is in effect.</p>
       <?php endif; ?>
+      <form method="post" action="" style="margin-top:14px;">
+        <?= csrfField() ?>
+        <button
+          class="btn <?= $emergencyClosed ? 'btn-secondary' : 'btn-primary' ?>"
+          type="submit"
+          name="emergency_action"
+          value="<?= $emergencyClosed ? 'resume_schedule' : 'close_now' ?>"
+        >
+          <?= $emergencyClosed ? 'Resume scheduled hours' : 'Close station now' ?>
+        </button>
+      </form>
+      <p class="text-muted" style="font-size:0.82rem; margin-top:8px;">
+        Emergency closure takes effect immediately and stays active until a manager resumes scheduled hours.
+      </p>
       <div class="stock-hours-updated">
         <span>Last updated</span>
         <strong><?= e(date('M j, Y · g:i:s A', strtotime((string) $stationInfo['stock_hours_updated_at']))) ?></strong>

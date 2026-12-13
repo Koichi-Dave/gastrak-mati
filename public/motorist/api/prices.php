@@ -39,8 +39,6 @@ if ($barangayRaw !== null && trim((string) $barangayRaw) !== '') {
 
 $pdo = DatabaseConnection::getInstance();
 ensureStationHoursColumns($pdo);
-$effectiveHoursSql = stationEffectiveOperatingHoursSql('gs');
-$effectiveStatusSql = stationEffectiveOperatingStatusSql('gs');
 
 $sql = '
     SELECT
@@ -52,11 +50,14 @@ $sql = '
         gs.address,
         gs.latitude,
         gs.longitude,
-        ' . $effectiveHoursSql . ' AS operating_hours,
-        ' . $effectiveStatusSql . ' AS operating_status,
-        (gs.temporary_hours_starts_at <= NOW() AND gs.temporary_hours_ends_at > NOW()) AS is_temporary_hours_active,
+        gs.operating_hours,
+        gs.operating_status,
+        gs.temporary_operating_hours,
+        gs.temporary_operating_status,
         gs.temporary_hours_starts_at,
         gs.temporary_hours_ends_at,
+        gs.emergency_closed,
+        gs.emergency_closed_at,
         COALESCE(sft.stock_status, gs.stock_status) AS stock_status,
         ft.id AS fuel_type_id,
         ft.code AS fuel_code,
@@ -99,6 +100,7 @@ $stmt->execute($params);
 $rows = $stmt->fetchAll();
 
 $prices = array_map(static function (array $row): array {
+    $operatingState = stationOperatingState($row);
     return [
         'price_id'          => (int) $row['price_id'],
         'station_id'        => (int) $row['station_id'],
@@ -108,9 +110,9 @@ $prices = array_map(static function (array $row): array {
         'address'           => (string) $row['address'],
         'latitude'          => $row['latitude'] !== null ? (float) $row['latitude'] : null,
         'longitude'         => $row['longitude'] !== null ? (float) $row['longitude'] : null,
-        'operating_hours'   => (string) $row['operating_hours'],
-        'operating_status'  => (string) $row['operating_status'],
-        'is_temporary_hours_active' => (bool) $row['is_temporary_hours_active'],
+        'operating_hours'   => $operatingState['operating_hours'],
+        'operating_status'  => $operatingState['operating_status'],
+        'is_temporary_hours_active' => $operatingState['is_temporary_hours_active'],
         'temporary_hours_starts_at' => $row['temporary_hours_starts_at'] !== null ? (string) $row['temporary_hours_starts_at'] : null,
         'temporary_hours_ends_at' => $row['temporary_hours_ends_at'] !== null ? (string) $row['temporary_hours_ends_at'] : null,
         'stock_status'      => (string) $row['stock_status'],
