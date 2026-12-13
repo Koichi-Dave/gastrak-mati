@@ -47,10 +47,12 @@ $station = null;
 $fuelType = null;
 $assignedBplo = null;
 $notifications = [];
+$stationClarificationInstructions = null;
 $statusHistory = [];
 $formTargetStatus = null;
 $formBploNotes = null;
 $formClosureReason = null;
+$formClarificationInstructions = null;
 
 $specBadgeClass = static function (string $spec): string {
     $normalized = normalizeDiscrepancyStatus($spec);
@@ -118,10 +120,23 @@ if ($viewId !== false && $viewId !== null && $viewId > 0) {
             'SELECT id, notification_type, title, message, is_read, email_sent, created_at
              FROM notifications
              WHERE related_report_id = :id
-             ORDER BY created_at DESC'
+             ORDER BY created_at DESC, id DESC'
         );
         $notifications->execute([':id' => $viewId]);
         $notifications = $notifications->fetchAll();
+        foreach ($notifications as $notification) {
+            if ($notification['notification_type'] === 'clarification_prompt') {
+                $stationClarificationInstructions = (string) $notification['message'];
+                break;
+            }
+        }
+        if (
+            $stationClarificationInstructions === null
+            && $report['status_spec'] === DISCREPANCY_STATUS_CONTACTED_STATION
+            && trim((string) ($report['bplo_notes'] ?? '')) !== ''
+        ) {
+            $stationClarificationInstructions = (string) $report['bplo_notes'];
+        }
 
         $historyQuery = $pdo->prepare(
             'SELECT rsh.id, rsh.previous_status, rsh.new_status, rsh.closure_reason,
@@ -146,9 +161,11 @@ if (isPost() && isset($_POST['action_update_report'])) {
         $targetStatus = trim((string) ($_POST['target_status'] ?? ''));
         $bploNotes = trim((string) ($_POST['bplo_notes'] ?? ''));
         $closureReason = trim((string) ($_POST['closure_reason'] ?? ''));
+        $clarificationInstructions = (string) ($_POST['clarification_instructions'] ?? '');
         $formTargetStatus = $targetStatus;
         $formBploNotes = $bploNotes;
         $formClosureReason = $closureReason;
+        $formClarificationInstructions = $clarificationInstructions;
         // Always derive acting & assigned BPLO officer server-side from the authenticated session
         $actingBploId = (int) ($bploUser['id'] ?? 0);
 
@@ -158,6 +175,8 @@ if (isPost() && isset($_POST['action_update_report'])) {
             $errors[] = 'Invalid report update request.';
         } elseif ($targetStatus === DISCREPANCY_STATUS_DISMISSED && $closureReason === '') {
             $errors[] = 'Closure reason is required when setting Case Status to Dismissed.';
+        } elseif ($targetStatus === DISCREPANCY_STATUS_CONTACTED_STATION && trim($clarificationInstructions) === '') {
+            $errors[] = 'Station clarification / action instructions are required when contacting the station.';
         } else {
             try {
                 $pdo->beginTransaction();
@@ -194,8 +213,9 @@ if (isPost() && isset($_POST['action_update_report'])) {
                         $updateFields[] = 'resolved_at = NULL';
                     }
 
+                    $savedBploNotes = $bploNotes;
                     $updateFields[] = 'bplo_notes = :bplo_notes';
-                    $updateParams[':bplo_notes'] = $bploNotes !== '' ? $bploNotes : null;
+                    $updateParams[':bplo_notes'] = $savedBploNotes !== '' ? $savedBploNotes : null;
 
                     if ($targetStatus === DISCREPANCY_STATUS_DISMISSED) {
                         $updateFields[] = 'closure_reason = :closure_reason';
@@ -228,6 +248,22 @@ if (isPost() && isset($_POST['action_update_report'])) {
                         ':changed_by_bplo_id' => $actingBploId,
                     ]);
 
+                    if ($targetStatus === DISCREPANCY_STATUS_CONTACTED_STATION) {
+                        $clarificationTitle = sprintf('BPLO Clarification Required — %s', $refCode);
+                        $clarificationStmt = $pdo->prepare(
+                            'INSERT INTO notifications
+                                (recipient_type, recipient_id, notification_type, title, message, related_report_id, is_read, email_sent)
+                             VALUES
+                                (\'station\', :station_id, \'clarification_prompt\', :title, :message, :report_id, 0, 0)'
+                        );
+                        $clarificationStmt->execute([
+                            ':station_id' => $stationId,
+                            ':title'      => $clarificationTitle,
+                            ':message'    => $clarificationInstructions,
+                            ':report_id'  => $reportId,
+                        ]);
+                    }
+
                     // Behavioral Pattern — Observer: notify DiscrepancyAuditObserver
                     // (activity_logs) when a BPLO user changes a discrepancy status.
                     // @pattern Behavioral — Observer
@@ -238,7 +274,7 @@ if (isPost() && isset($_POST['action_update_report'])) {
                         'station_id'     => $stationId,
                         'previous_status'=> $previousSpecStatus,
                         'new_status'     => $targetStatus,
-                        'notes'          => $bploNotes,
+                        'notes'          => $savedBploNotes,
                         'actor_type'     => 'bplo_user',
                         'actor_id'       => $actingBploId,
                         'bplo_user_id'   => $actingBploId,
@@ -508,22 +544,23 @@ require __DIR__ . '/_layout_top.php';
                 </div>
 
                 <div class="bplo-finding-row">
-                  <span class="bplo-finding-label">Station Response</span>
-                  <div>
-                    <?= $report['station_response'] !== null && $report['station_response'] !== ''
-                      ? nl2br(e($report['station_response']))
-                      : '<span class="text-muted">None recorded yet.</span>' ?>
-                  </div>
-                </div>
-
-                <div class="bplo-finding-row">
                   <span class="bplo-finding-label">BPLO Notes</span>
                   <div>
-                    <?= $report['bplo_notes'] !== null && $report['bplo_notes'] !== ''
+                    <?= trim((string) ($report['bplo_notes'] ?? '')) !== ''
                       ? nl2br(e($report['bplo_notes']))
                       : '<span class="text-muted">None logged yet.</span>' ?>
                   </div>
                 </div>
+                <?php if ($stationClarificationInstructions !== null): ?>
+                  <div class="bplo-finding-row">
+                    <span class="bplo-finding-label">Station Clarification / Action Instructions</span>
+                    <div>
+                      <?= trim($stationClarificationInstructions) !== ''
+                        ? nl2br(e($stationClarificationInstructions))
+                        : '<span class="text-muted">None logged yet.</span>' ?>
+                    </div>
+                  </div>
+                <?php endif; ?>
               </div>
             </div>
           </div>
@@ -639,8 +676,11 @@ require __DIR__ . '/_layout_top.php';
 
           <?php
             $effectiveTargetStatus = $formTargetStatus ?? (string) $report['status_spec'];
+            $isContactedStationSelected = ($effectiveTargetStatus === DISCREPANCY_STATUS_CONTACTED_STATION);
             $effectiveBploNotes = $formBploNotes ?? (string) ($report['bplo_notes'] ?? '');
             $effectiveClosureReason = $formClosureReason ?? (string) ($report['closure_reason'] ?? '');
+            $effectiveClarificationInstructions = $formClarificationInstructions
+                ?? ($isContactedStationSelected ? (string) ($stationClarificationInstructions ?? '') : '');
             $isDismissedSelected = ($effectiveTargetStatus === DISCREPANCY_STATUS_DISMISSED);
           ?>
           <form method="post" action="" id="caseUpdateForm" novalidate>
@@ -660,6 +700,17 @@ require __DIR__ . '/_layout_top.php';
             <div class="form-group">
               <label class="form-label" for="bplo_notes">BPLO Notes</label>
               <textarea class="form-control" id="bplo_notes" name="bplo_notes" rows="3" placeholder="Findings, actions taken, or DOE referral notes..."><?= e($effectiveBploNotes) ?></textarea>
+            </div>
+
+            <div class="form-group" id="clarificationInstructionsGroup" style="<?= $isContactedStationSelected ? '' : 'display:none;' ?>">
+              <label class="form-label" for="clarification_instructions">Station Clarification / Action Instructions <span style="color:#b91c1c;" aria-hidden="true">*</span></label>
+              <textarea class="form-control" id="clarification_instructions" name="clarification_instructions" rows="3" placeholder="Clearly state what the station must verify, explain, or provide..." <?= $isContactedStationSelected ? 'required' : '' ?>><?= e($effectiveClarificationInstructions) ?></textarea>
+              <span class="text-muted" style="font-size:0.76rem; display:block; margin-top:4px;">
+                Required when Case Status is Contacted Station. This exact message is sent to the station's inbox.
+              </span>
+              <span class="bplo-field-error" id="clarificationInstructionsError" style="display:none;" role="alert">
+                Please provide the clarification or action instructions before contacting the station.
+              </span>
             </div>
 
             <div class="form-group" id="closureReasonGroup" style="<?= $isDismissedSelected ? '' : 'display:none;' ?>">
@@ -716,7 +767,10 @@ require __DIR__ . '/_layout_top.php';
         var closureGroup = document.getElementById('closureReasonGroup');
         var closureInput = document.getElementById('closure_reason');
         var closureError = document.getElementById('closureReasonError');
-        if (!statusSelect || !closureGroup) { return; }
+        var clarificationGroup = document.getElementById('clarificationInstructionsGroup');
+        var clarificationInput = document.getElementById('clarification_instructions');
+        var clarificationError = document.getElementById('clarificationInstructionsError');
+        if (!statusSelect || !closureGroup || !clarificationGroup) { return; }
 
         function hideClosureError() {
           if (closureError) {
@@ -741,14 +795,46 @@ require __DIR__ . '/_layout_top.php';
           }
         }
 
+        function hideClarificationError() {
+          if (clarificationError) {
+            clarificationError.style.display = 'none';
+          }
+          if (clarificationInput) {
+            clarificationInput.removeAttribute('aria-invalid');
+          }
+        }
+
+        function syncClarificationField(clearWhenHidden) {
+          var isContactedStation = statusSelect.value === 'Contacted Station';
+          clarificationGroup.style.display = isContactedStation ? '' : 'none';
+          if (clarificationInput) {
+            clarificationInput.required = isContactedStation;
+            if (!isContactedStation && clearWhenHidden) {
+              clarificationInput.value = '';
+            }
+          }
+          if (!isContactedStation) {
+            hideClarificationError();
+          }
+        }
+
         statusSelect.addEventListener('change', function () {
           syncClosureField(true);
+          syncClarificationField(true);
         });
 
         if (closureInput) {
           closureInput.addEventListener('input', function () {
             if (closureInput.value.trim() !== '') {
               hideClosureError();
+            }
+          });
+        }
+
+        if (clarificationInput) {
+          clarificationInput.addEventListener('input', function () {
+            if (clarificationInput.value.trim() !== '') {
+              hideClarificationError();
             }
           });
         }
@@ -763,11 +849,20 @@ require __DIR__ . '/_layout_top.php';
               }
               closureInput.setAttribute('aria-invalid', 'true');
               closureInput.focus();
+            } else if (statusSelect.value === 'Contacted Station' && clarificationInput && clarificationInput.value.trim() === '') {
+              event.preventDefault();
+              clarificationGroup.style.display = '';
+              if (clarificationError) {
+                clarificationError.style.display = 'block';
+              }
+              clarificationInput.setAttribute('aria-invalid', 'true');
+              clarificationInput.focus();
             }
           });
         }
 
         syncClosureField(false);
+        syncClarificationField(false);
       })();
     </script>
 

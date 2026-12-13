@@ -223,19 +223,19 @@ require __DIR__ . '/_layout_top.php';
         </div>
       <?php endif; ?>
 
-      <div class="bplo-table-wrap">
-        <table class="bplo-table table-compact">
+      <div class="bplo-table-wrap prices-current-table-wrap">
+        <table class="bplo-table table-compact prices-current-table">
           <thead>
             <tr>
-              <th style="width:14%; white-space: nowrap;">Station Name</th>
-              <th style="width:18%; white-space: nowrap;">Address / Barangay</th>
-              <th style="width:9%; white-space: nowrap;">Fuel Type</th>
-              <th style="width:12%; white-space: nowrap;">Latest Submitted Price</th>
-              <th style="width:10%; white-space: nowrap;">Change vs. Prior</th>
-              <th style="width:13%; white-space: nowrap;">Updated By (Manager)</th>
-              <th style="width:12%; white-space: nowrap;">Last Updated / Effective</th>
-              <th style="width:8%; white-space: nowrap;">Price Status</th>
-              <th style="width:6%; white-space: nowrap;">Actions</th>
+              <th style="width:12%; white-space: nowrap;">Station Name</th>
+              <th style="width:12%; white-space: nowrap;">Address / Barangay</th>
+              <th style="width:13%; white-space: nowrap;">Fuel Type</th>
+              <th style="width:11%; white-space: nowrap;">Submitted Price</th>
+              <th style="width:9%; white-space: nowrap;">Change vs. Prior</th>
+              <th style="width:11%; white-space: nowrap;">Updated By (Manager)</th>
+              <th style="width:10%; white-space: nowrap;">Last Updated / Effective</th>
+              <th style="width:6%; white-space: nowrap;">Price Status</th>
+              <th class="prices-current-action-header" style="width:16%;">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -247,7 +247,7 @@ require __DIR__ . '/_layout_top.php';
               <tr>
                 <td><strong><?= e($p['station_name']) ?></strong></td>
                 <td><?= e($p['barangay']) ?>, <?= e($p['address']) ?></td>
-                <td>
+                <td class="prices-current-fuel-cell">
                   <strong><?= e($p['fuel_name']) ?></strong>
                   <span class="text-muted" style="font-size:0.72rem;">(<?= e($p['fuel_code']) ?>)</span>
                 </td>
@@ -271,12 +271,9 @@ require __DIR__ . '/_layout_top.php';
                     <?= $isUpdated ? 'Updated' : 'Outdated' ?>
                   </span>
                 </td>
-                <td>
-                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <td class="prices-current-action-cell">
+                  <div class="prices-current-actions">
                     <a class="btn btn-secondary" href="<?= e(BASE_URL . '/bplo/station-profile.php?id=' . (int) $p['station_id']) ?>" style="font-size:0.75rem; padding:3px 8px;">View Profile</a>
-                    <?php if (!empty($p['board_photo_path']) && resolveStoredBoardPhoto((string) $p['board_photo_path']) !== null): ?>
-                      <button class="btn btn-secondary" type="button" style="font-size:0.75rem; padding:3px 8px;" onclick="showPhoto('<?= e(BASE_URL . '/bplo/prices-current.php?board_photo_price_id=' . (int) $p['id']) ?>', '<?= e($p['station_name']) ?> - <?= e($p['fuel_name']) ?>')">View Photo</button>
-                    <?php endif; ?>
                   </div>
                 </td>
               </tr>
@@ -287,23 +284,4 @@ require __DIR__ . '/_layout_top.php';
     <?php endif; ?>
   </div>
 
-  <div id="photoModal" style="display:none; position:fixed; z-index:200; left:0; top:0; width:100%; height:100%; background-color:rgba(0,0,0,0.7); align-items:center; justify-content:center;">
-    <div style="background:#fff; padding:20px; border-radius:6px; max-width:90vw; max-height:90vh; display:flex; flex-direction:column; align-items:center;">
-      <button onclick="closePhoto()" style="align-self:flex-end; background:none; border:none; font-size:1.5rem;">&times;</button>
-      <h3 style="margin-top:0;">Price Board Photo</h3>
-      <img id="photoImg" src="" alt="Price board" style="max-width:600px; max-height:400px; border:1px solid var(--bplo-border); border-radius:4px;">
-      <p id="photoCap" style="margin-top:10px; font-size:0.85rem; color:var(--bplo-muted);"></p>
-    </div>
-  </div>
-
-  <script>
-    function showPhoto(src, caption) {
-      document.getElementById('photoImg').src = src;
-      document.getElementById('photoCap').textContent = caption;
-      document.getElementById('photoModal').style.display = 'flex';
-    }
-    function closePhoto() {
-      document.getElementById('photoModal').style.display = 'none';
-    }
-  </script>
 <?php require __DIR__ . '/_layout_bottom.php'; ?>

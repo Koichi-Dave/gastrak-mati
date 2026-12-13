@@ -21,6 +21,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/includes/api_guard.php';
 require_once dirname(__DIR__, 3) . '/includes/audit_logger.php';
 require_once dirname(__DIR__, 3) . '/includes/functions.php';
+require_once dirname(__DIR__, 3) . '/includes/notifications.php';
 
 // Enforce allowed HTTP methods + JSON responses + JSON Content-Type on mutating methods.
 requireHttpMethod(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -218,25 +219,24 @@ if ($method === 'DELETE') {
         apiError('Announcement ID is required (?id=).', 400);
     }
 
-    $stmt = $pdo->prepare('SELECT id, title FROM announcements WHERE id = :id LIMIT 1');
-    $stmt->execute([':id' => $idInput]);
-    $record = $stmt->fetch();
-    if ($record === false) {
+    try {
+        $deletedAnnouncement = deleteStationAnnouncementAndNotifications($pdo, $idInput, $actorId);
+    } catch (Throwable $e) {
+        error_log('Station announcement API deletion failed: ' . $e->getMessage());
+        apiError('Unable to delete the announcement and its station notifications.', 500);
+    }
+
+    if ($deletedAnnouncement === null) {
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'Announcement not found.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
-    $delStmt = $pdo->prepare('DELETE FROM announcements WHERE id = :id');
-    $delStmt->execute([':id' => $idInput]);
-
-    logActivity(
-        $pdo,
-        'bplo_user',
-        $actorId,
-        'API: Announcement Deleted',
-        sprintf('Deleted station announcement #%d ("%s") via %s auth.', $idInput, (string) $record['title'], $auth['auth_type'])
-    );
-
-    apiSuccess(['announcement' => ['id' => $idInput, 'deleted' => true]], 200);
+    apiSuccess([
+        'announcement' => [
+            'id' => $deletedAnnouncement['id'],
+            'deleted' => true,
+            'notifications_deleted' => $deletedAnnouncement['notifications_deleted'],
+        ],
+    ], 200);
 }

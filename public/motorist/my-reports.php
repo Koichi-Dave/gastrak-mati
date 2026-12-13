@@ -3,12 +3,323 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/includes/upload_helper.php';
+require_once dirname(__DIR__, 2) . '/includes/audit_logger.php';
 require_once dirname(__DIR__, 2) . '/includes/discrepancy_status.php';
 require_once __DIR__ . '/_helpers.php';
 
 $motorist = requireMotorist();
+$motoristId = (int) $motorist['id'];
 $pdo = getDB();
 ensureDiscrepancySchema($pdo);
+
+$editErrors = [];
+$editFormState = null;
+$editModalReportId = 0;
+$removeStoredEvidence = static function (?string $relativePath): bool {
+    if ($relativePath === null || trim($relativePath) === '') {
+        return true;
+    }
+
+    $cleanRelative = ltrim(str_replace(['\\', '..'], ['/', ''], $relativePath), '/');
+    if (!str_starts_with($cleanRelative, 'uploads/evidence/')) {
+        return false;
+    }
+
+    $basePath = realpath(STORAGE_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'evidence');
+    $filePath = realpath(STORAGE_PATH . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanRelative));
+    if ($filePath === false) {
+        return true;
+    }
+    if (
+        $basePath === false
+        || !is_file($filePath)
+        || !str_starts_with($filePath, $basePath . DIRECTORY_SEPARATOR)
+    ) {
+        return false;
+    }
+
+    return unlink($filePath);
+};
+
+if (isPost() && ($_POST['action'] ?? null) === 'edit_report') {
+    $rawReportId = is_scalar($_POST['report_id'] ?? null) ? (string) $_POST['report_id'] : '';
+    $reportId = ctype_digit($rawReportId) ? (int) $rawReportId : 0;
+    $reportedPriceInput = is_scalar($_POST['reported_price'] ?? null)
+        ? trim((string) $_POST['reported_price'])
+        : '';
+    $descriptionInput = is_scalar($_POST['description'] ?? null)
+        ? trim((string) $_POST['description'])
+        : '';
+    $editModalReportId = $reportId;
+    $editFormState = [
+        'report_id' => $reportId,
+        'reported_price' => $reportedPriceInput,
+        'description' => $descriptionInput,
+    ];
+
+    $csrfToken = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : null;
+    if (!verifyCsrfToken($csrfToken)) {
+        $editErrors[] = 'Your security token expired or is invalid. Please try again.';
+    }
+    if ($reportId <= 0) {
+        $editErrors[] = 'Select a valid report to edit.';
+    }
+
+    $reportedPrice = null;
+    if ($reportedPriceInput === '' || !is_numeric($reportedPriceInput)) {
+        $editErrors[] = 'Enter a valid reported pump price.';
+    } else {
+        $reportedPrice = round((float) $reportedPriceInput, 2);
+        if ($reportedPrice < 0.01 || $reportedPrice > 999.99) {
+            $editErrors[] = 'Reported pump price must be between ₱0.01 and ₱999.99.';
+        }
+    }
+    if ($descriptionInput === '') {
+        $editErrors[] = 'Your Observation is required.';
+    } elseif (mb_strlen($descriptionInput) > 2000) {
+        $editErrors[] = 'Your Observation must not exceed 2,000 characters.';
+    }
+
+    $existingReport = null;
+    if ($editErrors === []) {
+        try {
+            $existingStmt = $pdo->prepare(
+                'SELECT id, status
+                 FROM price_discrepancy_reports
+                 WHERE id = :id AND motorist_id = :motorist_id
+                 LIMIT 1'
+            );
+            $existingStmt->execute([
+                ':id' => $reportId,
+                ':motorist_id' => $motoristId,
+            ]);
+            $existingReport = $existingStmt->fetch();
+            if ($existingReport === false) {
+                $editErrors[] = 'Report not found or you do not have permission to edit it.';
+                $existingReport = null;
+            } elseif (!in_array(
+                normalizeDiscrepancyStatus((string) $existingReport['status']),
+                [DISCREPANCY_STATUS_SUBMITTED, DISCREPANCY_STATUS_DISMISSED],
+                true
+            )) {
+                $editErrors[] = 'This report can no longer be edited because BPLO review has started.';
+                $existingReport = null;
+            }
+        } catch (PDOException $e) {
+            error_log('Motorist report edit lookup failed: ' . $e->getMessage());
+            $editErrors[] = 'Unable to load this report for editing. Please try again.';
+        }
+    }
+
+    $newEvidencePath = null;
+    $evidenceUpload = $_FILES['evidence'] ?? null;
+    if ($editErrors === [] && $evidenceUpload !== null && !is_array($evidenceUpload)) {
+        $editErrors[] = 'The replacement photo upload is invalid.';
+    }
+    if (
+        $editErrors === []
+        && is_array($evidenceUpload)
+        && ($evidenceUpload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE
+    ) {
+        $uploadResult = handleSecureUpload(
+            $evidenceUpload,
+            'uploads/evidence',
+            ['image/jpeg', 'image/png', 'image/webp'],
+            5242880
+        );
+        if (empty($uploadResult['success'])) {
+            $editErrors[] = (string) ($uploadResult['error'] ?? 'Unable to upload replacement photo proof.');
+        } else {
+            $newEvidencePath = (string) $uploadResult['relative_path'];
+        }
+    }
+
+    if ($editErrors === [] && $existingReport !== null && $reportedPrice !== null) {
+        $commitSucceeded = false;
+        $previousEvidencePath = null;
+
+        try {
+            $pdo->beginTransaction();
+            $lockedStmt = $pdo->prepare(
+                'SELECT reference_code, assigned_bplo_user_id, status,
+                        reported_price, description, evidence_path
+                 FROM price_discrepancy_reports
+                 WHERE id = :id AND motorist_id = :motorist_id
+                 LIMIT 1
+                 FOR UPDATE'
+            );
+            $lockedStmt->execute([
+                ':id' => $reportId,
+                ':motorist_id' => $motoristId,
+            ]);
+            $lockedReport = $lockedStmt->fetch();
+
+            if ($lockedReport === false) {
+                throw new RuntimeException('Owned discrepancy report was not found during edit.');
+            }
+
+            $lockedStatus = normalizeDiscrepancyStatus((string) $lockedReport['status']);
+            if (!in_array($lockedStatus, [DISCREPANCY_STATUS_SUBMITTED, DISCREPANCY_STATUS_DISMISSED], true)) {
+                throw new RuntimeException('Discrepancy report status changed and no longer permits editing.');
+            }
+
+            $previousEvidencePath = !empty($lockedReport['evidence_path'])
+                ? (string) $lockedReport['evidence_path']
+                : null;
+            $storedEvidencePath = $newEvidencePath
+                ?? (!empty($lockedReport['evidence_path']) ? (string) $lockedReport['evidence_path'] : null);
+            $changedFields = [];
+            $changeSummary = [];
+
+            if (
+                number_format((float) $lockedReport['reported_price'], 2, '.', '')
+                !== number_format($reportedPrice, 2, '.', '')
+            ) {
+                $changedFields[] = 'reported_price';
+                $changeSummary[] = sprintf(
+                    'Reported price changed from PHP %.2f to PHP %.2f.',
+                    (float) $lockedReport['reported_price'],
+                    $reportedPrice
+                );
+            }
+            if ($descriptionInput !== (string) $lockedReport['description']) {
+                $changedFields[] = 'description';
+                $changeSummary[] = 'Observation text updated.';
+            }
+            if ($newEvidencePath !== null) {
+                $changedFields[] = 'evidence';
+                $changeSummary[] = 'Replacement photo proof uploaded.';
+            }
+            if ($lockedStatus === DISCREPANCY_STATUS_DISMISSED) {
+                $changedFields[] = 'status';
+                $changeSummary[] = 'Report resubmitted from Dismissed status.';
+            }
+            if ($changedFields === []) {
+                $pdo->rollBack();
+                setFlash('info', sprintf('No changes were made to report %s.', (string) $lockedReport['reference_code']));
+                redirect(BASE_URL . '/motorist/my-reports.php');
+            }
+
+            if ($lockedStatus === DISCREPANCY_STATUS_DISMISSED) {
+                $updateStmt = $pdo->prepare(
+                    'UPDATE price_discrepancy_reports
+                     SET reported_price = :reported_price,
+                         description = :description,
+                         evidence_path = :evidence_path,
+                         status = :status,
+                         closure_reason = NULL,
+                         resolved_at = NULL,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = :id AND motorist_id = :motorist_id'
+                );
+            } else {
+                $updateStmt = $pdo->prepare(
+                    'UPDATE price_discrepancy_reports
+                     SET reported_price = :reported_price,
+                         description = :description,
+                         evidence_path = :evidence_path,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = :id AND motorist_id = :motorist_id'
+                );
+            }
+            $updateParams = [
+                ':reported_price' => $reportedPrice,
+                ':description' => $descriptionInput,
+                ':evidence_path' => $storedEvidencePath,
+                ':id' => $reportId,
+                ':motorist_id' => $motoristId,
+            ];
+            if ($lockedStatus === DISCREPANCY_STATUS_DISMISSED) {
+                $updateParams[':status'] = DISCREPANCY_STATUS_SUBMITTED;
+            }
+            $updateStmt->execute($updateParams);
+
+            $notificationTitle = sprintf(
+                'Discrepancy Report Updated by Motorist — %s',
+                (string) $lockedReport['reference_code']
+            );
+            $changeSummaryText = implode(' ', $changeSummary);
+            $notificationMessage = sprintf(
+                'Report %s was updated by its reporter. %s Please review the updated submission.',
+                (string) $lockedReport['reference_code'],
+                $changeSummaryText
+            );
+            if (!empty($lockedReport['assigned_bplo_user_id'])) {
+                $bploNotificationStmt = $pdo->prepare(
+                    'INSERT INTO notifications
+                        (recipient_type, recipient_id, notification_type, title, message, related_report_id, is_read, email_sent)
+                     VALUES
+                        (\'bplo\', :recipient_id, \'system\', :title, :message, :report_id, 0, 0)'
+                );
+                $bploNotificationStmt->execute([
+                    ':recipient_id' => (int) $lockedReport['assigned_bplo_user_id'],
+                    ':title' => $notificationTitle,
+                    ':message' => $notificationMessage,
+                    ':report_id' => $reportId,
+                ]);
+            } else {
+                $bploNotificationStmt = $pdo->prepare(
+                    'INSERT INTO notifications
+                        (recipient_type, recipient_id, notification_type, title, message, related_report_id, is_read, email_sent)
+                     SELECT
+                        \'bplo\', bu.id, \'system\', :title, :message, :report_id, 0, 0
+                     FROM bplo_users bu
+                     WHERE bu.is_active = 1'
+                );
+                $bploNotificationStmt->execute([
+                    ':title' => $notificationTitle,
+                    ':message' => $notificationMessage,
+                    ':report_id' => $reportId,
+                ]);
+            }
+
+            $auditDetails = sprintf(
+                'Discrepancy report %s edited by motorist #%d; changed fields: %s.',
+                (string) $lockedReport['reference_code'],
+                $motoristId,
+                implode(', ', $changedFields)
+            );
+            if (!logActivity($pdo, 'motorist', $motoristId, 'discrepancy_edited', $auditDetails)) {
+                throw new RuntimeException('Unable to write discrepancy edit audit entry.');
+            }
+
+            $pdo->commit();
+            $commitSucceeded = true;
+        } catch (RuntimeException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Motorist discrepancy edit failed: ' . $e->getMessage());
+            $editErrors[] = 'Unable to save your report changes. Please try again.';
+        }
+
+        if ($commitSucceeded) {
+            if ($newEvidencePath !== null && $previousEvidencePath !== null && $previousEvidencePath !== $newEvidencePath) {
+                if (!$removeStoredEvidence($previousEvidencePath)) {
+                    error_log('Unable to remove replaced evidence for discrepancy report #' . $reportId . '.');
+                }
+            }
+
+            setFlash(
+                'success',
+                $lockedStatus === DISCREPANCY_STATUS_DISMISSED
+                    ? sprintf('Report %s was updated and resubmitted to BPLO.', (string) $lockedReport['reference_code'])
+                    : sprintf('Report %s was updated successfully. BPLO has been notified to review it.', (string) $lockedReport['reference_code'])
+            );
+            redirect(BASE_URL . '/motorist/my-reports.php');
+        }
+    }
+
+    if ($newEvidencePath !== null && $editErrors !== []) {
+        if (!$removeStoredEvidence($newEvidencePath)) {
+            error_log('Unable to remove temporary evidence upload for discrepancy report #' . $reportId . '.');
+        }
+    }
+    if ($editErrors !== []) {
+        setFlash('danger', implode(' ', array_unique($editErrors)));
+    }
+}
 
 $allowedStatuses = canonicalDiscrepancyStatuses();
 $rawStatusFilter = trim((string) ($_GET['status'] ?? ''));
@@ -144,6 +455,19 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
             <?php
               $canonicalStatus = normalizeDiscrepancyStatus((string) $rep['status']);
               $stMeta = reportStatusMeta($canonicalStatus);
+              $canEditReport = in_array(
+                  $canonicalStatus,
+                  [DISCREPANCY_STATUS_SUBMITTED, DISCREPANCY_STATUS_DISMISSED],
+                  true
+              );
+              $editStateMatchesReport = is_array($editFormState)
+                  && (int) ($editFormState['report_id'] ?? 0) === (int) $rep['id'];
+              $editReportedPrice = $editStateMatchesReport
+                  ? (string) $editFormState['reported_price']
+                  : (string) $rep['reported_price'];
+              $editDescription = $editStateMatchesReport
+                  ? (string) $editFormState['description']
+                  : (string) $rep['description'];
               $reported = (float) $rep['reported_price'];
               $posted = (float) $rep['posted_price'];
               $variance = $reported - $posted;
@@ -202,6 +526,13 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
                   <div>Submitted <?= e(date('M j, Y g:i A', strtotime((string) $rep['created_at']))) ?></div>
                   <?php if (!empty($rep['resolved_at'])): ?>
                     <div class="text-muted"><?= $canonicalStatus === DISCREPANCY_STATUS_DISMISSED ? 'Dismissed' : 'Resolved' ?> <?= e(date('M j, Y g:i A', strtotime((string) $rep['resolved_at']))) ?></div>
+                  <?php endif; ?>
+                  <?php if ($canEditReport): ?>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-secondary report-edit-trigger"
+                      data-edit-report-target="editReportDialog-<?= (int) $rep['id'] ?>"
+                    ><?= $canonicalStatus === DISCREPANCY_STATUS_DISMISSED ? 'Edit &amp; Resubmit' : 'Edit Report' ?></button>
                   <?php endif; ?>
                 </div>
               </div>
@@ -295,11 +626,122 @@ renderMotoristHeader('My Discrepancy Reports', 'my-reports');
                   <?php endif; ?>
                 </div>
               <?php endif; ?>
+
+              <?php if ($canEditReport): ?>
+                <dialog
+                  class="report-edit-dialog"
+                  id="editReportDialog-<?= (int) $rep['id'] ?>"
+                  aria-labelledby="editReportTitle-<?= (int) $rep['id'] ?>"
+                >
+                  <form method="POST" action="<?= e(BASE_URL) ?>/motorist/my-reports.php" enctype="multipart/form-data">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="edit_report">
+                    <input type="hidden" name="report_id" value="<?= (int) $rep['id'] ?>">
+                    <div class="report-edit-dialog-header">
+                      <div>
+                        <span class="hero-eyebrow"><?= e($rep['reference_code']) ?></span>
+                        <h2 id="editReportTitle-<?= (int) $rep['id'] ?>">
+                          <?= $canonicalStatus === DISCREPANCY_STATUS_DISMISSED ? 'Edit &amp; Resubmit Report' : 'Edit Report' ?>
+                        </h2>
+                      </div>
+                      <button type="button" class="btn btn-sm btn-secondary" data-close-edit-report aria-label="Close edit report form">Close</button>
+                    </div>
+                    <div class="report-edit-dialog-body">
+                      <p class="text-muted">You can edit this report while it is Submitted or Dismissed. Once BPLO review starts, editing is locked.</p>
+                      <div class="form-group">
+                        <label class="form-label" for="editReportedPrice-<?= (int) $rep['id'] ?>">Reported Pump Price (₱ per Liter)</label>
+                        <input
+                          class="form-control"
+                          type="number"
+                          id="editReportedPrice-<?= (int) $rep['id'] ?>"
+                          name="reported_price"
+                          min="0.01"
+                          max="999.99"
+                          step="0.01"
+                          value="<?= e($editReportedPrice) ?>"
+                          required
+                        >
+                        <small class="text-muted">Posted price snapshot: <?= e(formatPeso($posted)) ?>/L. The variance will update when saved.</small>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="editDescription-<?= (int) $rep['id'] ?>">Your Observation</label>
+                        <textarea
+                          class="form-control"
+                          id="editDescription-<?= (int) $rep['id'] ?>"
+                          name="description"
+                          rows="4"
+                          maxlength="2000"
+                          required
+                        ><?= e($editDescription) ?></textarea>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label" for="editEvidence-<?= (int) $rep['id'] ?>">Replacement Photo Proof (Optional)</label>
+                        <?php if ($hasEvidence): ?>
+                          <p class="report-edit-existing-evidence">
+                            Current photo is on file. Leave this empty to keep it.
+                            <a href="<?= e(BASE_URL) ?>/motorist/media.php?type=evidence&amp;report_id=<?= (int) $rep['id'] ?>" target="_blank" rel="noopener noreferrer">View current photo</a>
+                          </p>
+                        <?php else: ?>
+                          <p class="report-edit-existing-evidence">No photo is currently on file.</p>
+                        <?php endif; ?>
+                        <input
+                          class="form-control"
+                          type="file"
+                          id="editEvidence-<?= (int) $rep['id'] ?>"
+                          name="evidence"
+                          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                        >
+                        <small class="text-muted">JPG, PNG, or WebP; maximum 5 MB.</small>
+                      </div>
+                    </div>
+                    <div class="report-edit-dialog-footer">
+                      <button type="button" class="btn btn-secondary" data-close-edit-report>Cancel</button>
+                      <button type="submit" class="btn btn-primary">
+                        <?= $canonicalStatus === DISCREPANCY_STATUS_DISMISSED ? 'Save &amp; Resubmit' : 'Save Changes' ?>
+                      </button>
+                    </div>
+                  </form>
+                </dialog>
+              <?php endif; ?>
             </article>
           <?php endforeach; ?>
         </div>
       <?php endif; ?>
     </section>
   </main>
+
+  <script>
+  (function () {
+    document.querySelectorAll('[data-edit-report-target]').forEach(function (trigger) {
+      var dialog = document.getElementById(trigger.getAttribute('data-edit-report-target'));
+      if (!dialog || typeof dialog.showModal !== 'function') {
+        return;
+      }
+
+      trigger.addEventListener('click', function () {
+        dialog.showModal();
+      });
+      dialog.querySelectorAll('[data-close-edit-report]').forEach(function (closeButton) {
+        closeButton.addEventListener('click', function () {
+          dialog.close();
+        });
+      });
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) {
+          dialog.close();
+        }
+      });
+    });
+
+    var failedDialogId = <?= json_encode(
+        $editModalReportId > 0 ? 'editReportDialog-' . $editModalReportId : '',
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+    ) ?>;
+    var failedDialog = failedDialogId ? document.getElementById(failedDialogId) : null;
+    if (failedDialog && typeof failedDialog.showModal === 'function') {
+      failedDialog.showModal();
+    }
+  })();
+  </script>
 
 <?php renderMotoristFooter(); ?>

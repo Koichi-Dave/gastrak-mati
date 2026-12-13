@@ -355,7 +355,11 @@ $notifStmt = $pdo->prepare(
      FROM notifications
      WHERE recipient_type = \'station\'
        AND recipient_id = :station_id
-     ORDER BY CASE WHEN notification_type = \'weekly_reminder\' THEN 0 ELSE 1 END,
+     ORDER BY CASE
+                WHEN is_read = 0 AND notification_type IN (\'clarification_prompt\', \'discrepancy_alert\') THEN 0
+                WHEN notification_type = \'weekly_reminder\' THEN 1
+                ELSE 2
+              END,
               created_at DESC,
               id DESC
      LIMIT 6'
@@ -395,6 +399,14 @@ foreach ($annStmt->fetchAll() as $ann) {
 }
 
 usort($notifications, static function (array $a, array $b): int {
+    $aIsUrgent = empty($a['is_read'])
+        && in_array($a['notification_type'], ['clarification_prompt', 'discrepancy_alert'], true);
+    $bIsUrgent = empty($b['is_read'])
+        && in_array($b['notification_type'], ['clarification_prompt', 'discrepancy_alert'], true);
+    if ($aIsUrgent !== $bIsUrgent) {
+        return $aIsUrgent ? -1 : 1;
+    }
+
     $aIsReminder = $a['notification_type'] === 'weekly_reminder';
     $bIsReminder = $b['notification_type'] === 'weekly_reminder';
     if ($aIsReminder !== $bIsReminder) {
@@ -421,7 +433,7 @@ $notifMeta = [
     'announcement'         => ['label' => 'BPLO Announcement',   'class' => 'badge-info'],
     'system'               => ['label' => 'Update Confirmation', 'class' => 'badge-success'],
     'weekly_reminder'      => ['label' => 'Reminder',            'class' => 'badge-warning'],
-    'clarification_prompt' => ['label' => 'Info Requested',      'class' => 'badge-danger'],
+    'clarification_prompt' => ['label' => 'BPLO Clarification Request', 'class' => 'badge-danger'],
     'discrepancy_alert'    => ['label' => 'Discrepancy Alert',   'class' => 'badge-danger'],
 ];
 
@@ -672,7 +684,7 @@ renderStationShellStart($station, 'Station Dashboard', 'dashboard', 'OPERATIONS'
               <?php endif; ?>
             </div>
             <h3 class="notif-item-title"><?= e($notif['title']) ?></h3>
-            <p class="notif-item-body"><?= e($notif['message']) ?></p>
+            <p class="notif-item-body"><?= nl2br(e($notif['message'])) ?></p>
             <div class="notif-item-footer">
               <span><?= e(date('M j, Y · g:i A', strtotime((string) $notif['created_at']))) ?></span>
               <div style="display: flex; align-items: center; gap: 8px;">

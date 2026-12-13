@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 
+date_default_timezone_set('Asia/Manila');
+
 /**
  * Creational Pattern — Singleton Database Connection
  * Ensures a single shared PDO connection across the entire HTTP request lifecycle.
@@ -57,6 +59,7 @@ final class DatabaseConnection
         ];
 
         self::$instance = new PDO($dsn, $user, $pass, $options);
+        self::$instance->exec("SET time_zone = '+08:00'");
 
         return self::$instance;
     }

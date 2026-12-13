@@ -241,17 +241,17 @@ require __DIR__ . '/_layout_top.php';
         </div>
         <button class="btn btn-primary" type="button" onclick="openGenerateAccountModal()" style="flex-shrink:0; white-space:nowrap;">+ Generate Temporary Account</button>
       </div>
-      <div class="bplo-table-wrap">
-        <table class="bplo-table">
+      <div class="bplo-table-wrap station-accounts-table-wrap">
+        <table class="bplo-table station-accounts-table">
           <thead>
               <tr>
-                <th style="width:16%; white-space: nowrap;">Station</th>
-                <th style="width:12%; white-space: nowrap;">Permit No.</th>
-                <th style="width:16%; white-space: nowrap;">Manager</th>
-                <th style="width:22%; white-space: nowrap;">Email</th>
-                <th style="width:10%; white-space: nowrap;">Onboarding</th>
-                <th style="width:12%; white-space: nowrap;">Status</th>
-                <th style="width:12%; white-space: nowrap;">Action</th>
+                <th style="width:14%; white-space: nowrap;">Station</th>
+                <th style="width:14%; white-space: nowrap;">Permit No.</th>
+                <th style="width:15%; white-space: nowrap;">Manager</th>
+                <th style="width:20%; white-space: nowrap;">Email</th>
+                <th style="width:11%; white-space: nowrap;">Onboarding</th>
+                <th style="width:10%; white-space: nowrap;">Status</th>
+                <th class="station-account-action-header" style="width:16%; white-space: nowrap;">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -260,41 +260,31 @@ require __DIR__ . '/_layout_top.php';
                   <td>
                     <?= e($sa['station_name']) ?><?= $sa['brand'] !== '' ? ' <span class="text-muted" style="font-size:0.72rem;">· ' . e($sa['brand']) . '</span>' : '' ?>
                   </td>
-                  <td><?= e($sa['permit_number']) ?></td>
+                  <td class="station-account-permit"><?= e($sa['permit_number']) ?></td>
                   <td><?= e($sa['manager_name']) ?></td>
-                  <td><?= e($sa['email']) ?></td>
-                  <td>
-                    <span class="bplo-badge <?= (int) $sa['onboarding_completed'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
+                  <td class="station-account-email"><?= e($sa['email']) ?></td>
+                  <td class="station-account-badge-cell">
+                    <span class="bplo-badge station-account-status-badge <?= (int) $sa['onboarding_completed'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
                       <?= (int) $sa['onboarding_completed'] === 1 ? 'Onboarded' : 'Pending' ?>
                     </span>
                   </td>
-                  <td>
-                    <span class="bplo-badge <?= (int) $sa['account_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
+                  <td class="station-account-badge-cell">
+                    <span class="bplo-badge station-account-status-badge <?= (int) $sa['account_active'] === 1 ? 'badge-active' : 'badge-inactive' ?>">
                       <?= (int) $sa['account_active'] === 1 ? 'Active' : 'Inactive' ?>
                     </span>
                   </td>
-                  <td>
-                    <form method="post" action="" style="margin:0; display:inline;">
-                      <?= csrfField() ?>
-                      <input type="hidden" name="action_toggle_status" value="1">
-                      <input type="hidden" name="station_id" value="<?= (int) $sa['station_id'] ?>">
-                      <input type="hidden" name="target_status" value="<?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?>">
-                      <button class="btn btn-<?= (int) $sa['account_active'] === 1 ? 'secondary' : 'primary' ?>" type="submit" onclick="return confirm('Set account status to <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?> for this station?')" style="white-space: nowrap;">
-                        Set <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?>
-                      </button>
-                    </form>
-                    <?php if ($isSuperAdmin): ?>
-                    <form method="post" action="" style="margin:0; display:inline; margin-left:6px;">
-                      <?= csrfField() ?>
-                      <input type="hidden" name="action_delete" value="1">
-                      <input type="hidden" name="station_id" value="<?= (int) $sa['station_id'] ?>">
-                      <input type="hidden" name="station_name" value="<?= e($sa['station_name']) ?>">
-                      <input type="hidden" name="manager_email" value="<?= e($sa['email']) ?>">
-                      <button class="btn btn-secondary" type="submit" style="color:#b91c1c; border-color:#fecaca; white-space: nowrap;" onclick="return confirm(<?= json_encode('Delete station account for "' . $sa['station_name'] . '" (' . $sa['email'] . ')?\n\nThis will permanently remove the account. Historical fuel prices and discrepancy reports will be preserved and the station record will be removed if it has no onboarding data.'); ?>);">
-                        Delete
-                      </button>
-                    </form>
-                    <?php endif; ?>
+                  <td class="station-account-action-cell">
+                    <div class="station-account-actions">
+                      <form method="post" action="">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action_toggle_status" value="1">
+                        <input type="hidden" name="station_id" value="<?= (int) $sa['station_id'] ?>">
+                        <input type="hidden" name="target_status" value="<?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?>">
+                        <button class="btn btn-<?= (int) $sa['account_active'] === 1 ? 'secondary' : 'primary' ?>" type="submit" onclick="return confirm('Set account status to <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?> for this station?')">
+                          Set <?= (int) $sa['account_active'] === 1 ? 'Inactive' : 'Active' ?>
+                        </button>
+                      </form>
+                    </div>
                   </td>
                 </tr>
               <?php endforeach; ?>

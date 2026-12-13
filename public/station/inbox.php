@@ -110,7 +110,14 @@ $notificationStmt = $pdo->prepare(
       AND r.station_id = n.recipient_id
      LEFT JOIN fuel_types ft ON ft.id = r.fuel_type_id
      WHERE {$whereSql}
-     ORDER BY n.is_read ASC, n.created_at DESC, n.id DESC
+     ORDER BY
+       CASE
+         WHEN n.is_read = 0 AND n.notification_type IN ('clarification_prompt', 'discrepancy_alert') THEN 0
+         WHEN n.is_read = 0 THEN 1
+         ELSE 2
+       END,
+       n.created_at DESC,
+       n.id DESC
      LIMIT :limit OFFSET :offset"
 );
 foreach ($params as $name => $value) {
@@ -162,6 +169,19 @@ $stationReportsStmt = $pdo->prepare(
         r.posted_price,
         r.status,
         r.closure_reason,
+        COALESCE(
+            (
+                SELECT n.message
+                FROM notifications n
+                WHERE n.related_report_id = r.id
+                  AND n.recipient_type = \'station\'
+                  AND n.recipient_id = r.station_id
+                  AND n.notification_type = \'clarification_prompt\'
+                ORDER BY n.created_at DESC, n.id DESC
+                LIMIT 1
+            ),
+            CASE WHEN r.status = \'Contacted Station\' THEN r.bplo_notes END
+        ) AS bplo_instructions,
         r.resolved_at,
         r.created_at,
         ft.name AS fuel_name,
@@ -283,7 +303,14 @@ renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STA
             </div>
           </div>
           <h3 class="notif-item-title"><?= e($notification['title']) ?></h3>
-          <p class="notif-item-body"><?= nl2br(e($notification['message'])) ?></p>
+          <?php if ($type === 'clarification_prompt'): ?>
+            <div class="inbox-clarification-instructions" role="note">
+              <strong>BPLO Clarification / Action Instructions</strong>
+              <div><?= nl2br(e($notification['message'])) ?></div>
+            </div>
+          <?php else: ?>
+            <p class="notif-item-body"><?= nl2br(e($notification['message'])) ?></p>
+          <?php endif; ?>
 
           <?php if (in_array($type, ['discrepancy_alert', 'clarification_prompt'], true) && $notification['related_report_id'] !== null): ?>
             <dl class="inbox-report-details">
@@ -350,7 +377,7 @@ renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STA
   <div class="dash-card-header">
     <div>
       <h2 class="dash-card-title" id="station-reports-heading">Discrepancy Reports Against Your Station</h2>
-      <span class="text-muted" style="font-size: 0.82rem;">Read-only case statuses and BPLO dismissal closure notes (reporter identity remains confidential).</span>
+      <span class="text-muted" style="font-size: 0.82rem;">Read-only case statuses and BPLO clarification or dismissal notes (reporter identity remains confidential).</span>
     </div>
   </div>
   <?php if ($stationDiscrepancyReports === []): ?>
@@ -362,6 +389,7 @@ renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STA
           $srStatus = normalizeDiscrepancyStatus((string) $sr['status']);
           $srMeta = $reportStatusMeta[$srStatus] ?? ['label' => $srStatus, 'class' => 'badge-neutral'];
           $srClosure = trim((string) ($sr['closure_reason'] ?? ''));
+          $srBploInstructions = trim((string) ($sr['bplo_instructions'] ?? ''));
         ?>
         <article class="station-report-row">
           <div class="station-report-row-head">
@@ -382,6 +410,12 @@ renderStationShellStart($station, 'Notifications & Announcements', 'inbox', 'STA
               <div><dt>Closed / Resolved</dt><dd><?= e(date('M j, Y · g:i A', strtotime((string) $sr['resolved_at']))) ?></dd></div>
             <?php endif; ?>
           </dl>
+          <?php if ($srStatus === DISCREPANCY_STATUS_CONTACTED_STATION && $srBploInstructions !== ''): ?>
+            <div class="inbox-clarification-instructions" role="note">
+              <strong>Latest BPLO Clarification / Action Instructions</strong>
+              <div><?= nl2br(e($srBploInstructions)) ?></div>
+            </div>
+          <?php endif; ?>
           <?php if ($srStatus === DISCREPANCY_STATUS_DISMISSED && $srClosure !== ''): ?>
             <div class="inbox-closure-reason" role="note">
               <strong>BPLO Dismissal / Closure Reason</strong>

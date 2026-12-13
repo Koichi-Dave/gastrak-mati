@@ -97,6 +97,43 @@ $stmt = $pdo->prepare(
 $stmt->execute($params);
 $prices = $stmt->fetchAll();
 
+// Multi-fuel comparison intentionally ignores the selected fuel type while
+// retaining the selected date range and station filters.
+$multiFuelConditions = [
+    'fp.effective_at >= :multi_start_date',
+    'fp.effective_at <= :multi_end_date',
+    'ft.is_active = 1',
+    'gs.is_active = 1 AND gs.onboarding_completed = 1',
+];
+$multiFuelParams = [
+    ':multi_start_date' => $startDate->format('Y-m-d H:i:s'),
+    ':multi_end_date' => $endDate->format('Y-m-d H:i:s'),
+];
+if ($stationFilter !== '') {
+    $multiFuelConditions[] = 'gs.id = :multi_station_id';
+    $multiFuelParams[':multi_station_id'] = (int) $stationFilter;
+}
+$multiFuelStmt = $pdo->prepare(
+    'SELECT fp.fuel_type_id, ft.name AS fuel_name, ft.code AS fuel_code,
+            AVG(fp.price) AS average_price
+     FROM fuel_prices fp
+     INNER JOIN gasoline_stations gs ON gs.id = fp.station_id
+     INNER JOIN fuel_types ft ON ft.id = fp.fuel_type_id
+     WHERE ' . implode(' AND ', $multiFuelConditions) . '
+     GROUP BY fp.fuel_type_id, ft.name, ft.code, ft.sort_order
+     ORDER BY ft.sort_order ASC, fp.fuel_type_id ASC'
+);
+$multiFuelStmt->execute($multiFuelParams);
+$multiFuelComparison = array_map(
+    static fn(array $row): array => [
+        'fuel_type_id' => (int) $row['fuel_type_id'],
+        'fuel_name' => (string) $row['fuel_name'],
+        'fuel_code' => (string) $row['fuel_code'],
+        'average_price' => (float) $row['average_price'],
+    ],
+    $multiFuelStmt->fetchAll()
+);
+
 // Group by date for daily summaries (min-max-avg band)
 $daily = [];
 foreach ($prices as $p) {
@@ -269,7 +306,13 @@ require __DIR__ . '/_layout_top.php';
       </div>
       <div class="bplo-card" style="padding:0; margin-bottom:0;">
         <div class="bplo-chart-box" style="height:300px;">
-          <canvas id="multiFuelChart"></canvas>
+          <?php if ($multiFuelComparison === []): ?>
+            <div class="bplo-empty-state" role="status" style="display:flex; align-items:center; justify-content:center; height:100%; padding:16px; text-align:center;">
+              No fuel price data is available for the selected station and date range.
+            </div>
+          <?php else: ?>
+            <canvas id="multiFuelChart"></canvas>
+          <?php endif; ?>
         </div>
       </div>
     </div>
@@ -297,9 +340,9 @@ require __DIR__ . '/_layout_top.php';
             <?php else: ?>
               <?php foreach ($stationStats as $stat): ?>
                 <?php
-                  $prices = $stat['prices'];
-                  $avg = round(array_sum($prices) / count($prices), 2);
-                  $spread = round(max($prices) - min($prices), 2);
+                  $stationPrices = $stat['prices'];
+                  $avg = round(array_sum($stationPrices) / count($stationPrices), 2);
+                  $spread = round(max($stationPrices) - min($stationPrices), 2);
                   $latest = $stat['latest'] !== null ? $stat['latest'] : $avg;
                   $volatility = $avg > 0.0 ? round(($spread / $avg) * 100, 1) : 0;
                   $stability = $volatility <= 2 ? 'Stable' : ($volatility <= 8 ? 'Moderate' : 'Volatile');
@@ -371,7 +414,16 @@ require __DIR__ . '/_layout_top.php';
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: 'top' } },
+            plugins: {
+              legend: { position: 'top' },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    return context.dataset.label + ': ₱' + Number(context.parsed.y).toFixed(2);
+                  },
+                },
+              },
+            },
             scales: {
               y: { ticks: { callback: function (v) { return '₱' + Number(v).toFixed(2); } }, grid: { color: '#e8edf3' } },
               x: { grid: { display: false } },
@@ -380,23 +432,16 @@ require __DIR__ . '/_layout_top.php';
         });
       }
 
-      // Multi-fuel comparison: compute per-fuel average across stations in window
-      var fuelMap = {};
-      var allRows = <?= json_encode($prices) ?>;
-      allRows.forEach(function (r) {
-        var fid = r.fuel_type_id;
-        if (!fuelMap[fid]) {
-          fuelMap[fid] = { name: r.fuel_name, code: r.fuel_code, prices: [] };
-        }
-        fuelMap[fid].prices.push(parseFloat(r.price));
-      });
       var fuelLabels = [];
       var fuelData = [];
       var fuelColors = ['#1B365D', '#0D9488', '#D97706', '#2563EB', '#7C3AED'];
-      var fi = 0;
-      Object.values(fuelMap).forEach(function (f) {
-        fuelLabels.push(f.name + ' (' + f.code + ')');
-        fuelData.push(f.prices.length > 0 ? f.prices.reduce(function (a, b) { return a + b; }, 0) / f.prices.length : 0);
+      var fuelRows = <?= json_encode($multiFuelComparison, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+      fuelRows.forEach(function (row) {
+        var price = Number.parseFloat(row.average_price);
+        if (row.fuel_name && row.fuel_code && Number.isFinite(price)) {
+          fuelLabels.push(row.fuel_name + ' (' + row.fuel_code + ')');
+          fuelData.push(price);
+        }
       });
 
       var ctx2 = document.getElementById('multiFuelChart');
@@ -416,7 +461,16 @@ require __DIR__ . '/_layout_top.php';
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    return 'Avg Price: ₱' + Number(context.parsed.y).toFixed(2);
+                  },
+                },
+              },
+            },
             scales: {
               y: { ticks: { callback: function (v) { return '₱' + Number(v).toFixed(2); } }, grid: { color: '#e8edf3' } },
               x: { grid: { display: false } },

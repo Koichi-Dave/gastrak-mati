@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 
+date_default_timezone_set('Asia/Manila');
+
 if (!defined('APP_NAME')) {
     define('APP_NAME', $_ENV['APP_NAME'] ?? 'GasTrak Mati');
 }

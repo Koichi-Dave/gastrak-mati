@@ -94,3 +94,125 @@ function broadcastStationAnnouncement(
 
     return $count;
 }
+
+/**
+ * Delete a station announcement and the matching notification fan-out atomically.
+ *
+ * @return array{id: int, title: string, notifications_deleted: int}|null
+ */
+function deleteStationAnnouncementAndNotifications(PDO $pdo, int $announcementId, int $bploUserId): ?array
+{
+    if ($pdo->inTransaction()) {
+        throw new LogicException('Announcement deletion must own its database transaction.');
+    }
+
+    $pdo->beginTransaction();
+
+    try {
+        $columnsStmt = $pdo->query('SHOW COLUMNS FROM `announcements`');
+        $columns = array_map(
+            static fn(array $column): string => strtolower((string) $column['Field']),
+            $columnsStmt->fetchAll()
+        );
+        $hasBody = in_array('body', $columns, true);
+        $hasMessage = in_array('message', $columns, true);
+        $hasPublishedAt = in_array('published_at', $columns, true);
+        $hasCreatedAt = in_array('created_at', $columns, true);
+        $hasTargetStation = in_array('target_station_id', $columns, true);
+
+        if (!$hasBody && !$hasMessage) {
+            throw new RuntimeException('The announcements table has no body or message column.');
+        }
+        if (!$hasPublishedAt && !$hasCreatedAt) {
+            throw new RuntimeException('The announcements table has no publication timestamp column.');
+        }
+
+        $bodyExpression = $hasBody && $hasMessage
+            ? 'COALESCE(body, message)'
+            : ($hasBody ? 'body' : 'message');
+        $publishedAtExpression = $hasPublishedAt && $hasCreatedAt
+            ? 'COALESCE(published_at, created_at)'
+            : ($hasPublishedAt ? 'published_at' : 'created_at');
+        $targetStationExpression = $hasTargetStation ? 'target_station_id' : 'NULL';
+
+        $announcementStmt = $pdo->prepare(
+            'SELECT id, title, ' . $bodyExpression . ' AS body,
+                    ' . $publishedAtExpression . ' AS published_at,
+                    ' . $targetStationExpression . ' AS target_station_id
+             FROM announcements
+             WHERE id = :id
+             LIMIT 1
+             FOR UPDATE'
+        );
+        $announcementStmt->execute([':id' => $announcementId]);
+        $announcement = $announcementStmt->fetch();
+
+        if ($announcement === false) {
+            $pdo->rollBack();
+            return null;
+        }
+
+        $notificationSql =
+            'DELETE FROM notifications
+             WHERE recipient_type = \'station\'
+               AND notification_type = \'announcement\'
+               AND title = :title
+               AND message = :message
+               AND created_at >= DATE_SUB(:published_at_from, INTERVAL 1 SECOND)
+               AND created_at <= DATE_ADD(:published_at_to, INTERVAL 60 SECOND)';
+        $notificationParams = [
+            ':title'             => (string) $announcement['title'],
+            ':message'           => (string) $announcement['body'],
+            ':published_at_from' => (string) $announcement['published_at'],
+            ':published_at_to'   => (string) $announcement['published_at'],
+        ];
+
+        if ($hasTargetStation && $announcement['target_station_id'] !== null) {
+            $notificationSql .= ' AND recipient_id = :target_station_id';
+            $notificationParams[':target_station_id'] = (int) $announcement['target_station_id'];
+        }
+
+        $notificationStmt = $pdo->prepare($notificationSql);
+        $notificationStmt->execute($notificationParams);
+        $deletedNotifications = $notificationStmt->rowCount();
+
+        $deleteStmt = $pdo->prepare('DELETE FROM announcements WHERE id = :id');
+        $deleteStmt->execute([':id' => $announcementId]);
+        if ($deleteStmt->rowCount() !== 1) {
+            throw new RuntimeException('The announcement could not be deleted.');
+        }
+
+        if (!function_exists('logActivity')) {
+            require_once __DIR__ . '/audit_logger.php';
+        }
+
+        $title = (string) $announcement['title'];
+        if (!logActivity(
+            $pdo,
+            'bplo_user',
+            $bploUserId,
+            'Station Announcement Deleted',
+            sprintf(
+                'Deleted station announcement #%d ("%s") and %d matching station notification(s).',
+                $announcementId,
+                $title,
+                $deletedNotifications
+            )
+        )) {
+            throw new RuntimeException('Unable to write the announcement deletion audit log.');
+        }
+
+        $pdo->commit();
+
+        return [
+            'id' => $announcementId,
+            'title' => $title,
+            'notifications_deleted' => $deletedNotifications,
+        ];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}

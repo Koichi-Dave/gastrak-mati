@@ -34,12 +34,42 @@ $messageInput = '';
 
 if (isPost()) {
     $token = $_POST['csrf_token'] ?? null;
-    $titleInput = trim((string) ($_POST['title'] ?? ''));
-    $messageInput = trim((string) ($_POST['message'] ?? ''));
 
     if (!verifyCsrfToken($token)) {
         $errors[] = 'Invalid security token. Please refresh the page and try again.';
+    } elseif (isset($_POST['action_delete_announcement'])) {
+        $announcementId = filter_var($_POST['announcement_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($announcementId === false || $announcementId <= 0) {
+            $errors[] = 'Select a valid announcement to delete.';
+        } else {
+            try {
+                $deletedAnnouncement = deleteStationAnnouncementAndNotifications(
+                    $pdo,
+                    $announcementId,
+                    (int) $bploUser['id']
+                );
+
+                if ($deletedAnnouncement === null) {
+                    $errors[] = 'The selected announcement was not found.';
+                } else {
+                    setFlash(
+                        'success',
+                        sprintf(
+                            'Announcement "%s" deleted and removed from Station Manager portals.',
+                            $deletedAnnouncement['title']
+                        )
+                    );
+                    redirect(BASE_URL . '/bplo/announcements.php');
+                }
+            } catch (Throwable $e) {
+                error_log('Station announcement deletion failed: ' . $e->getMessage());
+                $errors[] = 'Unable to delete the announcement. No changes were saved; please try again.';
+            }
+        }
     } else {
+        $titleInput = trim((string) ($_POST['title'] ?? ''));
+        $messageInput = trim((string) ($_POST['message'] ?? ''));
+
         if ($titleInput === '' || strlen($titleInput) > 180) {
             $errors[] = 'Announcement title is required and must be 180 characters or fewer.';
         }
@@ -203,11 +233,23 @@ require __DIR__ . '/_layout_top.php';
       <div>
         <?php foreach ($announcements as $item): ?>
           <article class="bplo-announcement-item">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+            <div class="bplo-announcement-item-header">
               <h3 style="margin:0; font-size:0.98rem; color:var(--bplo-navy-800);">
                 <?= e((string) $item['title']) ?>
               </h3>
-              <span class="bplo-badge badge-active">Station Portal</span>
+              <div class="bplo-announcement-history-actions">
+                <span class="bplo-badge badge-active">Station Portal</span>
+                <form method="post" action="" class="bplo-announcement-delete-form">
+                  <?= csrfField() ?>
+                  <input type="hidden" name="action_delete_announcement" value="1">
+                  <input type="hidden" name="announcement_id" value="<?= (int) $item['id'] ?>">
+                  <button
+                    class="btn btn-secondary bplo-announcement-delete-button"
+                    type="submit"
+                    onclick="return confirm('Delete this published announcement and remove it from all Station Manager portals?')"
+                  >Delete</button>
+                </form>
+              </div>
             </div>
 
             <div class="bplo-announcement-meta">

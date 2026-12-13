@@ -57,9 +57,112 @@ $accountStmt = $pdo->prepare(
 $accountStmt->execute([':id' => $stationId]);
 $account = $accountStmt->fetch();
 
-// POST: BPLO Reset Station Temporary Password (credential governance only; station profile stays read-only)
+// POST: BPLO Station Permit Number Update
 $errors = [];
-if (isPost() && isset($_POST['action_reset_station_password'])) {
+$permitNumberInput = (string) $station['permit_number'];
+
+if (isPost() && isset($_POST['action_update_permit_number'])) {
+    $csrfToken = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : null;
+    $rawPermitNumber = is_string($_POST['permit_number'] ?? null) ? $_POST['permit_number'] : '';
+    $permitNumberInput = trim($rawPermitNumber);
+
+    if (!verifyCsrfToken($csrfToken)) {
+        $errors[] = 'Invalid security token. Please refresh the page and try again.';
+    }
+    if ($permitNumberInput === '') {
+        $errors[] = 'Permit number is required.';
+    } elseif (mb_strlen($permitNumberInput) > 60) {
+        $errors[] = 'Permit number must not exceed 60 characters.';
+    }
+
+    if ($errors === []) {
+        try {
+            $pdo->beginTransaction();
+            $currentPermitStmt = $pdo->prepare(
+                'SELECT permit_number
+                 FROM gasoline_stations
+                 WHERE id = :id
+                 LIMIT 1
+                 FOR UPDATE'
+            );
+            $currentPermitStmt->execute([':id' => $stationId]);
+            $currentPermitNumber = $currentPermitStmt->fetchColumn();
+
+            if ($currentPermitNumber === false) {
+                $pdo->rollBack();
+                $errors[] = 'Station record not found.';
+            } elseif ((string) $currentPermitNumber === $permitNumberInput) {
+                $pdo->rollBack();
+                setFlash('info', 'Permit number is unchanged.');
+                redirect(BASE_URL . '/bplo/station-profile.php?id=' . $stationId);
+            } else {
+                $duplicateStmt = $pdo->prepare(
+                    'SELECT id
+                     FROM gasoline_stations
+                     WHERE permit_number = :permit_number
+                       AND id != :id
+                     LIMIT 1'
+                );
+                $duplicateStmt->execute([
+                    ':permit_number' => $permitNumberInput,
+                    ':id' => $stationId,
+                ]);
+                if ($duplicateStmt->fetchColumn() !== false) {
+                    $pdo->rollBack();
+                    $errors[] = 'That permit number is already assigned to another station.';
+                } else {
+                    $updateStmt = $pdo->prepare(
+                        'UPDATE gasoline_stations
+                         SET permit_number = :permit_number
+                         WHERE id = :id'
+                    );
+                    $updateStmt->execute([
+                        ':permit_number' => $permitNumberInput,
+                        ':id' => $stationId,
+                    ]);
+
+                    $auditDetails = sprintf(
+                        'Station #%d permit number changed from "%s" to "%s" by BPLO user #%d.',
+                        $stationId,
+                        (string) $currentPermitNumber,
+                        $permitNumberInput,
+                        (int) $bploUser['id']
+                    );
+                    if (!logActivity($pdo, 'bplo_user', (int) $bploUser['id'], 'Station Permit Number Updated', $auditDetails)) {
+                        throw new RuntimeException('Unable to write station permit audit entry.');
+                    }
+
+                    $pdo->commit();
+                    setFlash('success', 'Permit number updated for ' . (string) $station['station_name'] . '.');
+                    redirect(
+                        BASE_URL . '/bplo/station-profile.php?id=' . $stationId
+                        . ($historyFuelFilter !== '' ? '&fuel_type=' . urlencode($historyFuelFilter) : '')
+                    );
+                }
+            }
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $driverCode = (int) ($e->errorInfo[1] ?? 0);
+            if ($e->getCode() === '23000' && $driverCode === 1062) {
+                $errors[] = 'That permit number is already assigned to another station.';
+            } else {
+                error_log('BPLO station permit update failed: ' . $e->getMessage());
+                $errors[] = 'Unable to update the permit number due to a database error.';
+            }
+        } catch (RuntimeException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('BPLO station permit audit failed: ' . $e->getMessage());
+            $errors[] = 'Unable to update the permit number due to a database error.';
+        }
+    }
+}
+
+// POST: BPLO Reset Station Temporary Password
+if (isPost() && isset($_POST['action_reset_station_password']) && !isset($_POST['action_update_permit_number'])) {
     if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Invalid security token. Please refresh the page and try again.';
     } elseif ($account === false) {
@@ -318,8 +421,21 @@ require __DIR__ . '/_layout_top.php';
 
           <div class="bplo-station-info-item">
           <div class="bplo-station-info-body">
-            <span class="bplo-station-info-label">BPLO Permit No.</span>
-            <span class="bplo-station-info-val"><?= e($station['permit_number']) ?></span>
+            <label class="bplo-station-info-label" for="permitNumber">BPLO Permit No.</label>
+            <form method="post" action="" class="bplo-permit-number-form">
+              <?= csrfField() ?>
+              <input type="hidden" name="action_update_permit_number" value="1">
+              <input
+                class="form-control"
+                type="text"
+                id="permitNumber"
+                name="permit_number"
+                value="<?= e($permitNumberInput) ?>"
+                maxlength="60"
+                required
+              >
+              <button type="submit" class="bplo-btn-sm">Save Permit Number</button>
+            </form>
           </div>
         </div>
 
