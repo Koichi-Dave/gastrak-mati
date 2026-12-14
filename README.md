@@ -157,6 +157,7 @@ All JSON API endpoints under `public/bplo/api/`, `public/station/api/`, and `pub
 - **Dual Authentication (`requireApiAuth(?string $requiredPortal = null)`):**
   1. **API Key (`X-API-Key`):** Validates the `X-API-Key` request header against `API_SECRET_KEY` in `.env` (`gastrak_mati_dev_key_2026` in `.env.example`) via `hash_equals()`.
   2. **Browser AJAX Session + CSRF:** Validates an active authenticated portal session (`bplo_user`, `station_user`, or `motorist_user`) together with the `X-CSRF-Token` request header (`verifyCsrfToken()`).
+- **BPLO Announcement API Audit Actor:** API-key-authenticated `POST`, `PUT`, `PATCH`, and `DELETE` requests require an active BPLO actor. Configure `API_ACTOR_USER_ID` (or `BPLO_API_ACTOR_ID`) in `.env` with that `bplo_users.id`; if neither is configured, the request must also carry an authenticated BPLO session. Read-only `GET` requests do not require an actor ID.
 - **Standardized JSON Responses:** `apiSuccess($data, int $code = 200)` and `apiError(string $message, int $code = 400)`.
 
 ### Reference Endpoint: `GET /public/motorist/api/prices.php`

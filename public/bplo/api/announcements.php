@@ -29,9 +29,55 @@ requireHttpMethod(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 // API Key authentication (or session + CSRF for browser clients). Returns 401 when missing/invalid.
 $auth = requireApiAuth('bplo');
 $pdo = getDB();
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $actorId = (int) ($auth['user']['id'] ?? 0);
 
-$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+    if ($auth['auth_type'] === 'api_key') {
+        $configuredActorId = trim((string) ($_ENV['API_ACTOR_USER_ID'] ?? getenv('API_ACTOR_USER_ID') ?: ''));
+        if ($configuredActorId === '') {
+            $configuredActorId = trim((string) ($_ENV['BPLO_API_ACTOR_ID'] ?? getenv('BPLO_API_ACTOR_ID') ?: ''));
+        }
+
+        if ($configuredActorId !== '') {
+            $validatedActorId = filter_var(
+                $configuredActorId,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            );
+            if ($validatedActorId === false) {
+                apiError('The configured BPLO API actor ID must be a positive integer.', 500);
+            }
+            $actorId = (int) $validatedActorId;
+        } else {
+            initSession();
+            $sessionUser = $_SESSION['bplo_user'] ?? null;
+            $actorId = is_array($sessionUser) ? (int) ($sessionUser['id'] ?? 0) : 0;
+            if ($actorId <= 0) {
+                apiError(
+                    'A BPLO API actor ID must be configured or an authenticated BPLO session must be present.',
+                    403
+                );
+            }
+        }
+    } elseif ($actorId <= 0) {
+        apiError('The authenticated BPLO user ID is missing.', 403);
+    }
+
+    $actorStmt = $pdo->prepare(
+        'SELECT id FROM bplo_users WHERE id = :id AND is_active = 1 LIMIT 1'
+    );
+    $actorStmt->execute([':id' => $actorId]);
+    if ($actorStmt->fetchColumn() === false) {
+        apiError(
+            $auth['auth_type'] === 'api_key'
+                ? 'The configured or session BPLO API actor is not an active BPLO user.'
+                : 'The authenticated BPLO user is no longer active.',
+            403
+        );
+    }
+}
+
 $idInput = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
 header('Content-Type: application/json; charset=utf-8');
