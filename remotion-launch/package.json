@@ -1,0 +1,25 @@
+{
+  "name": "gastrak-mati-launch-video",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts GasTrakLaunch out/gastrak-mati-launch.mp4",
+    "render:showreel": "remotion render src/index.ts GasTrakShowreel out/gastrak-mati-showreel.mp4",
+    "typecheck": "tsc --noEmit",
+    "audio:generate": "node scripts/generate-audio.cjs"
+  },
+  "dependencies": {
+    "@remotion/media": "^4.0.549",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.549",
+    "@types/node": "^24.10.0",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
+  }
+}
